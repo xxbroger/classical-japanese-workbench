@@ -148,10 +148,14 @@ final class MetomService {
         files: [String]?,
         crop: NormalizedCrop,
         rotationDegrees: Int,
-        topK: Int = 8
+        topK: Int = 8,
+        orientation: String = "auto"
     ) throws -> [String: Any] {
         let dir = locateMetomDirectory()
-        guard isModelReady(in: dir) else {
+        let metomReady = isModelReady(in: dir)
+        let parseqReady = ParseqCropService.shared.isAvailable()
+
+        guard metomReady || parseqReady else {
             return [
                 "ok": false,
                 "needsInstall": true,
@@ -184,25 +188,96 @@ final class MetomService {
             throw NSError(
                 domain: "MetomService",
                 code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "Selected region is too small—drag a box around one character."]
+                userInfo: [NSLocalizedDescriptionKey: "Selected region is too small—drag a box around a character or phrase."]
             )
         }
 
         let tmpURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cjw_metom_\(UUID().uuidString).png")
+            .appendingPathComponent("cjw_crop_\(UUID().uuidString).png")
         try pngData.write(to: tmpURL, options: .atomic)
         defer { try? FileManager.default.removeItem(at: tmpURL) }
 
-        var response = try workerQueue.sync { () throws -> [String: Any] in
-            try ensureWorkerRunningLocked(metomDir: dir, mockMode: false)
-            return try sendWorkerRequestLocked([
-                "imagePath": tmpURL.path,
-                "topK": max(1, min(15, topK))
-            ])
+        let group = DispatchGroup()
+        let resLock = NSLock()
+        var parseqResult: [String: Any] = ["ok": false, "available": parseqReady]
+        var metomResult: [String: Any] = ["ok": false, "installed": metomReady]
+
+        if parseqReady {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                do {
+                    let pRes = try ParseqCropService.shared.predictImage(
+                        at: tmpURL,
+                        topK: min(8, topK),
+                        orientation: orientation
+                    )
+                    resLock.lock()
+                    parseqResult = pRes
+                    resLock.unlock()
+                } catch {
+                    resLock.lock()
+                    parseqResult = [
+                        "ok": false,
+                        "available": true,
+                        "error": error.localizedDescription
+                    ]
+                    resLock.unlock()
+                }
+            }
         }
 
-        response["cropDataUrl"] = "data:image/png;base64,\(pngData.base64EncodedString())"
-        return response
+        if metomReady {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                defer { group.leave() }
+                guard let self = self else { return }
+                do {
+                    var mRes = try self.workerQueue.sync { () throws -> [String: Any] in
+                        try self.ensureWorkerRunningLocked(metomDir: dir, mockMode: false)
+                        return try self.sendWorkerRequestLocked([
+                            "imagePath": tmpURL.path,
+                            "topK": max(1, min(15, topK))
+                        ])
+                    }
+                    mRes["installed"] = true
+                    resLock.lock()
+                    metomResult = mRes
+                    resLock.unlock()
+                } catch {
+                    resLock.lock()
+                    metomResult = [
+                        "ok": false,
+                        "installed": true,
+                        "error": error.localizedDescription
+                    ]
+                    resLock.unlock()
+                }
+            }
+        }
+
+        group.wait()
+
+        let metomOk = (metomResult["ok"] as? Bool) == true
+        let parseqOk = (parseqResult["ok"] as? Bool) == true
+        if !metomOk && !parseqOk {
+            let errMsg = (parseqResult["error"] as? String) ?? (metomResult["error"] as? String) ?? "Crop recognition failed."
+            throw NSError(domain: "MetomService", code: 15, userInfo: [NSLocalizedDescriptionKey: errMsg])
+        }
+
+        let metomCandidates = (metomResult["candidates"] as? [[String: Any]]) ?? []
+        let primaryElapsed = (parseqResult["elapsedMs"] as? Int) ?? (metomResult["elapsedMs"] as? Int) ?? 0
+        return [
+            "ok": true,
+            "cropDataUrl": "data:image/png;base64,\(pngData.base64EncodedString())",
+            "cropWidth": croppedCG.width,
+            "cropHeight": croppedCG.height,
+            "elapsedMs": primaryElapsed,
+            "parseq": parseqResult,
+            "metom": metomResult,
+            "candidates": metomCandidates,
+            "savedCorrectionCount": ParseqCropService.shared.savedCorrectionCount()
+        ]
     }
 
     func shutdown() {

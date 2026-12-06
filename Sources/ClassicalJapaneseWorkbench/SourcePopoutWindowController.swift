@@ -97,6 +97,41 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
             }
             return
         }
+        if ev == "parseqSaveCorrection" {
+            let cropDataUrl = (body["cropDataUrl"] as? String) ?? ""
+            let correctedText = (body["correctedText"] as? String) ?? ""
+            let parseqPred = (body["parseqPred"] as? String) ?? ""
+            let metomTop = (body["metomTop"] as? String) ?? ""
+            let witnessTitle = (body["witnessTitle"] as? String) ?? ""
+            let page = (body["page"] as? Int) ?? 1
+            let orientation = (body["orientation"] as? String) ?? "vertical"
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                do {
+                    let res = try ParseqCropService.shared.saveCorrection(
+                        cropDataUrl: cropDataUrl,
+                        correctedText: correctedText,
+                        parseqPred: parseqPred,
+                        metomTop: metomTop,
+                        docTitle: self?.window?.title ?? "",
+                        witnessTitle: witnessTitle,
+                        page: page,
+                        orientation: orientation
+                    )
+                    DispatchQueue.main.async {
+                        self?.sendPopoutJSON(fn: "window.__onPopoutCorrectionSaved", payload: res)
+                    }
+                } catch {
+                    DispatchQueue.main.async {
+                        self?.sendPopoutJSON(fn: "window.__onPopoutCorrectionSaved", payload: ["ok": false, "error": error.localizedDescription])
+                    }
+                }
+            }
+            return
+        }
+        if ev == "parseqRevealCorrections" {
+            ParseqCropService.shared.revealCorrectionsFolderInFinder()
+            return
+        }
         onEventFromPopout?(body)
     }
 
@@ -271,7 +306,7 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
             <button id="zoomLbl" onclick="fitPage()">Fit</button>
             <button onclick="adjZoom(0.2)">+</button>
             <button onclick="rotate90()" title="Rotate 90°">⟳</button>
-            <button id="inspectBtn" onclick="toggleInspect()" title="Drag a box around one character to classify Kuzushiji with SakanaAI/Metom">🔍 くずし字</button>
+            <button id="inspectBtn" onclick="toggleInspect()" title="Drag a box around 1 character or a short strip — runs NDL PARSeq + SakanaAI/Metom offline">🔍 Inspect</button>
             <span style="margin-left:auto;display:inline-flex;gap:6px;">
               <button onclick="revealFinder()">Show in Finder</button>
               <button onclick="ocrCurrent()">📜 OCR Page</button>
@@ -416,6 +451,7 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
             }
 
             window.__onPopoutMetomResult = function(res) {
+              st.lastRes = res;
               const pop = document.getElementById("metomPop");
               pop.classList.add("open");
               if (res && res.needsInstall) {
@@ -426,12 +462,45 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
                 pop.innerHTML = `<div style="color:#f28b7b;font-size:12px;">${esc((res && res.error) || "Recognition failed")}</div>`;
                 return;
               }
-              const rows = (res.candidates || []).map(c => {
+              const pq = res.parseq || {};
+              const pqText = (pq.ok && pq.text) ? String(pq.text) : "";
+              const pqJs = esc(pqText).replace(/'/g, "\\\\'");
+              const pqConf = (pq.ok && typeof pq.confidence === "number") ? (Math.round(pq.confidence * 1000) / 10).toFixed(1) + "%" : "";
+              const pqHtml = pq.available ? `<div style="padding:8px;margin-bottom:8px;background:rgba(255,255,255,0.05);border-radius:6px;"><div style="font-size:10.5px;color:#b5ac9d;margin-bottom:4px;display:flex;justify-content:space-between;"><span>NDL PARSeq (Kuzushiji + Kaisho)</span><span>${pqConf} · ${pq.elapsedMs || 0}ms</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span style="font-family:'Hiragino Mincho ProN',serif;font-size:21px;user-select:text;">${esc(pqText || "(empty)")}</span>${pqText ? `<span style="display:inline-flex;gap:4px;"><button onclick="post('metomDict',{char:'${pqJs}'})">辞書</button><button class="active" onclick="post('metomInsert',{char:'${pqJs}'})">Insert</button></span>` : ""}</div></div>` : "";
+              const defVal = pqText || ((res.candidates && res.candidates[0] && res.candidates[0].char) || "");
+              const savedCnt = res.savedCorrectionCount || 0;
+              const trainHtml = `<div style="padding:7px;margin-bottom:8px;background:rgba(43,69,112,0.22);border-radius:6px;"><div style="display:flex;gap:5px;"><input id="popTrainInp" type="text" value="${esc(defVal)}" style="flex:1;min-width:0;user-select:text;" placeholder="True text for fine-tuning…"><button class="active" onclick="savePopoutCorrection()">Save Pair</button></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:#b5ac9d;margin-top:4px;"><span id="popTrainSt">${savedCnt} saved pair${savedCnt === 1 ? "" : "s"}</span><a href="#" onclick="event.preventDefault();post('parseqRevealCorrections',{});" style="color:#a6c4f0;text-decoration:none;">Folder ↗</a></div></div>`;
+              const rows = (res.candidates || []).slice(0, 5).map(c => {
                 const pct = Math.round((c.prob || 0) * 1000) / 10;
                 const chJs = esc(c.char).replace(/'/g, "\\\\'");
                 return `<div class="m-row"><span class="m-char">${esc(c.char)}</span><div style="flex:1;font-size:11px;color:#bfb6a7;"><div>${pct}% <span style="opacity:0.65;">${esc(c.codepoint)}</span></div><div style="height:4px;background:#333;border-radius:2px;margin-top:2px;"><div style="height:100%;width:${Math.min(100, pct)}%;background:#d65a47;border-radius:2px;"></div></div></div><button onclick="post('metomDict',{char:'${chJs}'})">辞書</button><button onclick="post('metomInsert',{char:'${chJs}'})">Insert</button></div>`;
               }).join("");
-              pop.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">${res.cropDataUrl ? `<img src="${res.cropDataUrl}" style="width:42px;height:42px;object-fit:contain;background:#fff;border-radius:4px;">` : ""}<div style="flex:1;"><div style="font-size:12px;font-weight:600;">くずし字 Candidates</div><div style="font-size:10.5px;color:#9e9587;">SakanaAI/Metom · ${res.elapsedMs || 0} ms</div></div><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${rows}`;
+              pop.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">${res.cropDataUrl ? `<img src="${res.cropDataUrl}" style="width:42px;height:42px;object-fit:contain;background:#fff;border-radius:4px;">` : ""}<div style="flex:1;"><div style="font-size:12px;font-weight:600;">Script Inspector</div><div style="font-size:10.5px;color:#9e9587;">NDL PARSeq + Metom · offline</div></div><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${pqHtml}${trainHtml}<div style="font-size:10.5px;color:#9e9587;margin-bottom:3px;">SakanaAI/Metom · Kuzushiji Single-Char</div>${rows}`;
+            };
+            window.savePopoutCorrection = function() {
+              const inp = document.getElementById("popTrainInp");
+              if (!inp || !st.lastRes) return;
+              const txt = String(inp.value || "").trim();
+              if (!txt) return;
+              const w = curWit();
+              post("parseqSaveCorrection", {
+                cropDataUrl: st.lastRes.cropDataUrl || "",
+                correctedText: txt,
+                parseqPred: (st.lastRes.parseq && st.lastRes.parseq.text) || "",
+                metomTop: (st.lastRes.candidates && st.lastRes.candidates[0] && st.lastRes.candidates[0].char) || "",
+                witnessTitle: (w && w.title) || "",
+                page: (st.lastReq && st.lastReq.page) || st.page || 1,
+                orientation: (st.lastRes.parseq && st.lastRes.parseq.orientation) || "vertical"
+              });
+            };
+            window.__onPopoutCorrectionSaved = function(resp) {
+              const el = document.getElementById("popTrainSt");
+              if (!el) return;
+              if (resp && resp.ok) {
+                el.innerHTML = `<span style="color:#9be0be;">Saved ✓ (${resp.savedCount || 1} pairs)</span>`;
+              } else {
+                el.innerHTML = `<span style="color:#f28b7b;">${esc((resp && resp.error) || "Save failed")}</span>`;
+              }
             };
 
             window.installMetomNow = function(btn) {

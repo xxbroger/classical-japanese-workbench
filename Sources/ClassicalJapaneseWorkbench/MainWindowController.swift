@@ -210,6 +210,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         sourcePopoutController?.close()
         sourcePopoutController = nil
         MetomService.shared.shutdown()
+        ParseqCropService.shared.shutdown()
         StorageManager.shared.flushPendingWrites()
     }
 
@@ -757,7 +758,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
             replyHandler(["ok": true], nil)
 
         case "metomStatus":
-            replyHandler(MetomService.shared.status(), nil)
+            var st = MetomService.shared.status()
+            st["parseq"] = ParseqCropService.shared.status()
+            replyHandler(st, nil)
 
         case "metomInstall":
             MetomService.shared.installModel { res, err in
@@ -771,6 +774,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
             let files = body["files"] as? [String]
             let rot = (body["rotation"] as? Int) ?? 0
             let topK = (body["topK"] as? Int) ?? 8
+            let orientation = (body["orientation"] as? String) ?? "auto"
             let cropDict = (body["crop"] as? [String: Any]) ?? [:]
             let nx = CGFloat((cropDict["x"] as? Double) ?? Double((cropDict["x"] as? NSNumber)?.doubleValue ?? 0))
             let ny = CGFloat((cropDict["y"] as? Double) ?? Double((cropDict["y"] as? NSNumber)?.doubleValue ?? 0))
@@ -786,13 +790,45 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                         files: files,
                         crop: normCrop,
                         rotationDegrees: rot,
-                        topK: topK
+                        topK: topK,
+                        orientation: orientation
                     )
                     DispatchQueue.main.async { replyHandler(res, nil) }
                 } catch {
                     DispatchQueue.main.async { replyHandler(nil, error.localizedDescription) }
                 }
             }
+
+        case "parseqSaveCorrection":
+            let cropDataUrl = (body["cropDataUrl"] as? String) ?? ""
+            let correctedText = (body["correctedText"] as? String) ?? ""
+            let parseqPred = (body["parseqPred"] as? String) ?? ""
+            let metomTop = (body["metomTop"] as? String) ?? ""
+            let docTitle = (body["docTitle"] as? String) ?? ""
+            let witnessTitle = (body["witnessTitle"] as? String) ?? ""
+            let page = (body["page"] as? Int) ?? 1
+            let orientation = (body["orientation"] as? String) ?? "vertical"
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    let res = try ParseqCropService.shared.saveCorrection(
+                        cropDataUrl: cropDataUrl,
+                        correctedText: correctedText,
+                        parseqPred: parseqPred,
+                        metomTop: metomTop,
+                        docTitle: docTitle,
+                        witnessTitle: witnessTitle,
+                        page: page,
+                        orientation: orientation
+                    )
+                    DispatchQueue.main.async { replyHandler(res, nil) }
+                } catch {
+                    DispatchQueue.main.async { replyHandler(nil, error.localizedDescription) }
+                }
+            }
+
+        case "parseqRevealCorrections":
+            let ok = ParseqCropService.shared.revealCorrectionsFolderInFinder()
+            replyHandler(["ok": ok], nil)
 
         default:
             replyHandler(nil, "Unknown action: \(action)")

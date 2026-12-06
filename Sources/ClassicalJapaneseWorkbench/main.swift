@@ -114,6 +114,7 @@ if args.contains("--self-test") {
         selfTestCheck(provCount == 8, "Expected 8 AI providers, got \(provCount)")
         selfTestCheck(KeychainManager.shared.maskedPreview(for: "openai") == "sk-t••••7890", "Unexpected Keychain maskedPreview")
         selfTestCheck(MetomService.shared.runProtocolSelfTest(), "MetomService protocol self-test failed")
+        selfTestCheck(ParseqCropService.shared.runProtocolSelfTest(), "ParseqCropService protocol self-test failed")
 
         // Verify PDFKit extractor on a generated 1-page Classical Japanese PDF
         let tmpPdfURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("cjw_selftest_sample.pdf")

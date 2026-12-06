@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MetomService.shared.shutdown()
+        ParseqCropService.shared.shutdown()
         StorageManager.shared.flushPendingWrites()
     }
 
