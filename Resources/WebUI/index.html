@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' dict: source: data: blob:; img-src 'self' dict: source: data: blob:; style-src 'self' 'unsafe-inline' dict:; font-src 'self' dict: data:; media-src 'self' dict: source: data: blob:; frame-src 'self' dict: source: about: data: blob:; connect-src 'none';">
+<title>Classical Japanese Workbench</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body class="ruby-full">
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <span class="app-seal" aria-hidden="true">讀</span>
+    <div class="sidebar-header-text">
+      <h1>Classical Japanese Workbench</h1>
+      <p>Reading studio</p>
+    </div>
+  </div>
+  <div class="corpus-list" id="corpusList"></div>
+  <div class="sidebar-footer" id="sidebarFooter">
+    <div class="sidebar-footer-left">
+      <button type="button" class="sb-footer-btn" id="sbNewFolderBtn" onclick="openFolderModal('create', '')" title="Create a new folder or subfolder (⇧⌘N)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.2C1.75 3.54 2.29 3 2.95 3H5.8L7.2 4.55H13.05C13.71 4.55 14.25 5.09 14.25 5.75V11.8C14.25 12.46 13.71 13 13.05 13H2.95C2.29 13 1.75 12.46 1.75 11.8V4.2Z"/><line x1="8" y1="6.8" x2="8" y2="10.8"/><line x1="6" y1="8.8" x2="10" y2="8.8"/></svg>
+        <span>Folder</span>
+      </button>
+      <button type="button" class="sb-footer-btn" id="sbNewTextBtn" onclick="openNewDocModal('')" title="Add a new text to Library (⌘N)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.25H9.6L12.5 5.15V12.75C12.5 13.3 12.05 13.75 11.5 13.75H4C3.45 13.75 3 13.3 3 12.75V3.25C3 2.7 3.45 2.25 4 2.25Z"/><path d="M9.5 2.25V5.25H12.5"/><line x1="7.75" y1="7.25" x2="7.75" y2="11.25"/><line x1="5.75" y1="9.25" x2="9.75" y2="9.25"/></svg>
+        <span>Text</span>
+      </button>
+    </div>
+    <button type="button" class="sb-footer-btn sb-gear-btn" id="sidebarSettingsBtn" onclick="toggleSidebarSettingsMenu(event)" title="Settings (⌘,)">
+      <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.15"/><path d="M8 1.75V3.1M8 12.9V14.25M1.75 8H3.1M12.9 8H14.25M3.58 3.58L4.54 4.54M11.46 11.46L12.42 12.42M12.42 3.58L11.46 4.54M4.54 11.46L3.58 12.42"/></svg>
+    </button>
+  </div>
+</aside>
+<div class="panel-resizer-v" id="sidebarResizer" title="Drag to resize Library sidebar (double-click to reset)"></div>
+
+<div class="workspace">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="tb-btn tb-icon-only" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Show/Hide Library Sidebar (⌃⌘S)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg>
+      </button>
+
+      <span class="tb-sep"></span>
+
+      <div class="seg-control primary-picker" id="stageViewTabs">
+        <button type="button" id="tab_primary" class="active" onclick="setStageView('primary')" title="Show 原文 (⌘1)">原文</button>
+        <button type="button" id="tab_kakikudashi" style="display:none;" onclick="setStageView('kakikudashi')" title="Show 書き下し (⌘2)">書き下し</button>
+      </div>
+      <button type="button" class="tb-btn tb-subtle-chip" id="kkToggleTopbarBtn" onclick="toggleDocKakikudashiLayer()" title="Enable 書き下し layer for this text (⇧⌘K)">+ 書き下し</button>
+
+      <button type="button" class="tb-btn" id="enProductToggleBtn" onclick="toggleEnglishProductPane()" title="Show/Hide parallel English translation pane (⌘3)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="8" y1="2.5" x2="8" y2="13.5"/></svg>
+        <span>English</span>
+      </button>
+
+      <button type="button" class="tb-btn" id="sourceViewerToggleBtn" onclick="toggleSourceViewerPane()" title="Show/Hide Attachments Viewer (⌘4)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 5.2L6.4 10.4C5.6 11.2 4.3 11.2 3.5 10.4C2.7 9.6 2.7 8.3 3.5 7.5L9.1 1.9C10.3 0.7 12.2 0.7 13.4 1.9C14.6 3.1 14.6 5 13.4 6.2L7.7 11.9C6.1 13.5 3.5 13.5 1.9 11.9"/></svg>
+        <span>Attachments</span>
+        <span class="tb-count-pill" id="sourceViewerCountBadge" style="display:none;"></span>
+      </button>
+    </div>
+
+    <div class="topbar-center">
+      <div class="topbar-search" id="topbarSearchBox">
+        <svg class="ui-icon topbar-search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><line x1="10.4" y1="10.4" x2="13.8" y2="13.8"/></svg>
+        <input type="text" id="topbarSearchInput" class="topbar-search-input" placeholder="Search text… (⌘F)" autocomplete="off" spellcheck="false" oninput="onTopbarSearchInput(this.value)" onkeydown="onTopbarSearchKeydown(event)">
+        <span class="topbar-search-meta" id="topbarSearchMeta"></span>
+        <div class="topbar-search-nav" id="topbarSearchNav" style="display:none;">
+          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(-1)" title="Previous match (⇧↵)">‹</button>
+          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(1)" title="Next match (↵)">›</button>
+        </div>
+        <button type="button" class="topbar-search-clear" id="topbarSearchClearBtn" style="display:none;" onclick="clearTopbarSearch()" title="Clear search (Esc)">✕</button>
+        <div class="topbar-search-scope" role="group" aria-label="Search scope">
+          <button type="button" id="searchScopeDocBtn" class="active" onclick="setSearchScope('doc')" title="Search current text">Text</button>
+          <button type="button" id="searchScopeLibBtn" onclick="setSearchScope('library')" title="Search entire library">Library</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="tb-icon-pair">
+        <button type="button" class="tb-btn tb-icon-only" id="undoBtn" onclick="requestUndo()" title="Undo (⌘Z)" disabled>
+          <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.25L2.5 7.25L5.5 10.25"/><path d="M3 7.25H9.75C11.82 7.25 13.5 8.93 13.5 11C13.5 11.4 13.44 11.78 13.32 12.14"/></svg>
+        </button>
+        <button type="button" class="tb-btn tb-icon-only" id="redoBtn" onclick="requestRedo()" title="Redo (⇧⌘Z)" disabled>
+          <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.25L13.5 7.25L10.5 10.25"/><path d="M13 7.25H6.25C4.18 7.25 2.5 8.93 2.5 11C2.5 11.4 2.56 11.78 2.68 12.14"/></svg>
+        </button>
+      </div>
+
+      <span class="tb-sep"></span>
+
+      <!-- Typography & Display Popover -->
+      <div class="topbar-dropdown" id="typoDropdown">
+        <button type="button" class="tb-btn tb-aa-btn" id="typoMenuBtn" onclick="toggleTypoMenu(event)" title="Text Size &amp; Layer Settings">Aa</button>
+        <div class="topbar-dropdown-menu typo-popover-menu" id="typoDropdownMenu">
+          <div class="typo-row">
+            <span class="typo-row-label">Japanese (原文 / 書き下し)</span>
+            <div class="typo-stepper">
+              <button type="button" onclick="adjustFontSize(-1.5)">−</button>
+              <span id="typoJpVal">19px</span>
+              <button type="button" onclick="adjustFontSize(1.5)">+</button>
+            </div>
+          </div>
+          <div class="typo-row">
+            <span class="typo-row-label">English Translation</span>
+            <div class="typo-stepper">
+              <button type="button" onclick="adjustEnFontSize(-1.5)">−</button>
+              <span id="typoEnVal">16px</span>
+              <button type="button" onclick="adjustEnFontSize(1.5)">+</button>
+            </div>
+          </div>
+          <div class="typo-row">
+            <span class="typo-row-label">Sentence Editor</span>
+            <div class="typo-stepper">
+              <button type="button" onclick="adjustEditFontSize(-1.5)">−</button>
+              <span id="typoEditVal">14.5px</span>
+              <button type="button" onclick="adjustEditFontSize(1.5)">+</button>
+            </div>
+          </div>
+          <div class="topbar-dropdown-sep"></div>
+          <div class="typo-row">
+            <span class="typo-row-label">Japanese Layout</span>
+            <div class="seg-control" style="padding:2px;">
+              <button type="button" id="dirBtnVertical" class="active" onclick="setJpWritingDirection('vertical')" title="Traditional vertical right-to-left (縦書き)">Vertical</button>
+              <button type="button" id="dirBtnHorizontal" onclick="setJpWritingDirection('horizontal')" title="Horizontal left-to-right (横書き)">Horizontal</button>
+            </div>
+          </div>
+          <div class="typo-row">
+            <span class="typo-row-label">Kunten (返り点)</span>
+            <div class="seg-control" style="padding:2px;">
+              <button type="button" id="kuntenBtnShow" class="active" onclick="setKuntenVisible(true)" title="Show 返り点 and 送り仮名">Show</button>
+              <button type="button" id="kuntenBtnHide" onclick="setKuntenVisible(false)" title="Hide 返り点 and 送り仮名 (白文 view)">Hide</button>
+            </div>
+          </div>
+          <div class="topbar-dropdown-sep"></div>
+          <button type="button" class="topbar-dropdown-item" id="typoKkMenuBtn" onclick="toggleDocKakikudashiLayer()">
+            <span id="typoKkMenuLabel">Enable 書き下し Layer</span>
+            <span class="dropdown-shortcut">⇧⌘K</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="resetAllFontSizes()">
+            <span>Reset Default Text Sizes</span>
+            <span class="dropdown-shortcut">⌘0</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" class="tb-btn role-pill is-scribe" id="rolePill" onclick="toggleRole()" title="Editing unlocked — click to lock into Read-Only mode">
+        <span id="roleIcon" class="tb-icon-wrap">
+          <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.25" y="7.25" width="9.5" height="6.5" rx="1.6"/><path d="M5.25 7.25V5.1C5.25 3.58 6.48 2.35 8 2.35C9.24 2.35 10.29 3.17 10.63 4.3"/></svg>
+        </span>
+        <span id="roleLabel"></span>
+      </button>
+
+      <button type="button" class="tb-btn" id="dictPanelToggleBtn" onclick="toggleDictionaryPanel()" title="Open Built-in Offline Dictionary (⌥⌘D)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 3.25C3.9 2.75 5.85 2.95 8 4.1C10.15 2.95 12.1 2.75 13.75 3.25V12.6C12.1 12.1 10.15 12.3 8 13.45C5.85 12.3 3.9 12.1 2.25 12.6V3.25Z"/><line x1="8" y1="4.1" x2="8" y2="13.45"/></svg>
+        <span>Dict</span>
+      </button>
+
+      <button type="button" class="tb-btn" id="aiAgentToggleBtn" onclick="toggleAiAgentPanel()" title="Open Workbench AI Agent (⌥⌘A)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg>
+        <span>AI</span>
+      </button>
+
+      <button type="button" class="tb-btn active" id="notesRailToggleBtn" onclick="toggleNotesRail()" title="Show/Hide Notes &amp; Comments Inspector (⌥⌘N)">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>
+        <span>Notes</span>
+      </button>
+
+      <div class="topbar-dropdown" id="exportDropdown">
+        <button type="button" class="tb-btn" id="exportMenuBtn" onclick="toggleExportMenu(event)" title="Export or Backup">
+          <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.25V10.25"/><path d="M5.25 5L8 2.25L10.75 5"/><path d="M3 9.75V12.25C3 13.08 3.67 13.75 4.5 13.75H11.5C12.33 13.75 13 13.08 13 12.25V9.75"/></svg>
+          <span>Export</span>
+          <svg class="ui-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 3.6L5 6.4L7.8 3.6"/></svg>
+        </button>
+        <div class="topbar-dropdown-menu" id="exportDropdownMenu">
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); exportWordDocx();">
+            <span>Export Word (.docx)</span>
+            <span class="dropdown-shortcut">⇧⌘E</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); exportMarkdown();">
+            <span>Export / Share Markdown (.md)</span>
+            <span class="dropdown-shortcut">⇧⌘M</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); triggerImportMarkdown();">
+            <span>Import Shared Document (.md)…</span>
+          </button>
+          <div class="topbar-dropdown-sep"></div>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); openManageSourcesModal();">
+            <span>Attach / Manage Attachments…</span>
+            <span class="dropdown-shortcut">⌥⌘O</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); openPdfExtractModal();">
+            <span>Extract Text from PDF / NDL OCR…</span>
+            <span class="dropdown-shortcut">⇧⌘P</span>
+          </button>
+          <div class="topbar-dropdown-sep"></div>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); exportJsonBackup();">
+            <span>Save Full Backup (.json)</span>
+            <span class="dropdown-shortcut">⌘S</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); triggerImportJson();">
+            <span>Import / Merge Backup…</span>
+            <span class="dropdown-shortcut">⌘O</span>
+          </button>
+          <div class="topbar-dropdown-sep"></div>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); revealLibrarySourcesRootInFinder();">
+            <span>Reveal Attachments Folder in Finder</span>
+            <span class="dropdown-shortcut">⇧⌘L</span>
+          </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); revealDataFolder();">
+            <span>Reveal Local Data Folder</span>
+            <span class="dropdown-shortcut">⇧⌘D</span>
+          </button>
+        </div>
+      </div>
+      <input type="file" id="jsonImportFallbackInput" accept=".json,.md,.markdown,application/json,text/markdown" style="display:none;" onchange="handleFallbackFileImport(event)">
+      <input type="file" id="mdImportFallbackInput" accept=".md,.markdown,text/markdown,text/plain" style="display:none;" onchange="handleFallbackMarkdownImport(event)">
+    </div>
+  </header>
+
+  <div class="main-split">
+    <!-- Resizable Attachments Viewer (PDFs & Images) -->
+    <aside class="source-viewer-pane collapsed" id="sourceViewerPane">
+      <div class="source-viewer-head" id="sourceViewerHead"></div>
+      <div class="source-viewer-stage" id="sourceViewerStage"></div>
+      <div class="source-viewer-foot" id="sourceViewerFoot"></div>
+    </aside>
+    <div class="panel-resizer-v hidden" id="sourceViewerResizer" title="Drag to resize Attachments Viewer (double-click to reset)"></div>
+
+    <div class="stage-body" id="stageBody">
+      <div class="primary-stage">
+        <div class="paratext-banner" id="paratextBanner"></div>
+        <div id="primaryCanvasHost" class="reading-canvas-row"></div>
+      </div>
+
+      <section class="companion-window mode-float" id="companionWindow">
+        <div class="cw-dock-resizer" id="cwDockResizer" title="Drag to resize Sentence Editor (double-click to reset)"></div>
+        <div class="cw-header" id="cwHeader">
+          <div class="cw-title">
+            <span id="cwTitleText">Sentence Editor</span>
+            <button type="button" class="cw-btn active" onclick="addFootnoteForActiveSentence()" title="Add a numbered footnote to the Editorial Notes panel">+ Note</button>
+          </div>
+          <div class="cw-controls">
+            <button type="button" class="cw-btn" onclick="adjustEditFontSize(-1.5)" title="Decrease editor text size">A−</button>
+            <button type="button" class="cw-btn" onclick="adjustEditFontSize(1.5)" title="Increase editor text size">A+</button>
+            <button type="button" class="cw-btn active" id="winMode_float" onclick="setWindowMode('float')" title="Floating draggable window">Float</button>
+            <button type="button" class="cw-btn" id="winMode_bottom" onclick="setWindowMode('bottom')" title="Dock at bottom">Bottom</button>
+            <button type="button" class="cw-btn" id="winMode_left" onclick="setWindowMode('left')" title="Dock on left">Left</button>
+            <button type="button" class="cw-btn" onclick="closeCompanionWindow()" title="Close window (Esc)">✕</button>
+          </div>
+        </div>
+        <div class="cw-body" id="cwBody"></div>
+      </section>
+    </div>
+
+    <!-- Persistent Horizontal Editorial Notes Panel -->
+    <div class="panel-resizer-v" id="notesRailResizer" title="Drag to resize Notes panel (double-click to reset)"></div>
+    <aside class="notes-rail" id="notesRail">
+      <div class="notes-rail-head">
+        <div class="notes-rail-head-top">
+          <div class="rail-tabs">
+            <button type="button" class="rail-tab-btn active" id="railTabNotes" onclick="setNotesRailTab('notes')">Notes <span class="rail-cnt" id="notesRailCount">0</span></button>
+            <button type="button" class="rail-tab-btn is-comments-tab" id="railTabComments" onclick="setNotesRailTab('comments')">Comments <span class="rail-cnt" id="commentsRailCount">0</span></button>
+          </div>
+          <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="toggleNotesRail()" title="Hide side panel (⌥⌘N)">✕</button>
+        </div>
+        <div class="notes-rail-sub" id="notesRailSub">Exported as Word &amp; Markdown footnotes</div>
+      </div>
+      <div class="notes-rail-body" id="notesRailBody"></div>
+    </aside>
+
+    <!-- Resizable In-App AI Scholar & Agent Panel -->
+    <div class="panel-resizer-v hidden" id="aiAgentResizer" title="Drag to resize AI Agent panel (double-click to reset)"></div>
+    <aside class="ai-agent-rail collapsed" id="aiAgentRail">
+      <div class="ai-agent-head">
+        <div class="ai-agent-head-top">
+          <span class="ai-agent-title">
+            <svg class="ai-head-sparkle" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+            <span>AI Agent</span>
+          </span>
+          <div class="ai-agent-head-actions">
+            <button type="button" class="tb-btn tb-icon-only ai-head-icon-btn" onclick="openSettingsModal()" title="AI Keys &amp; Settings (⌘,)">
+              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="toggleAiAgentPanel()" title="Hide AI Agent (⌥⌘A)">✕</button>
+          </div>
+        </div>
+        <div id="aiAgentProviderBar"></div>
+      </div>
+      <div class="ai-agent-body" id="aiAgentBody"></div>
+      <div class="ai-agent-composer">
+        <textarea id="aiAgentInput" class="ai-agent-textarea" rows="2" placeholder="Ask about grammar, generate 書き下し / English, add footnotes, or edit text…" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();submitAiAgentMessage();}"></textarea>
+        <div class="ai-composer-actions">
+          <span class="ai-composer-hint">Enter to send · Shift+Enter for new line</span>
+          <button type="button" class="btn btn-sm active" id="aiAgentSendBtn" onclick="submitAiAgentMessage()">Send</button>
+          <button type="button" class="btn btn-sm" id="aiAgentStopBtn" style="display:none;" onclick="stopAiAgentRun()">Stop</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- VS Code-Style Floating Run Checkpoint Undo Bar -->
+  <div class="ai-run-undo-bar" id="aiRunUndoBar"></div>
+</div>
+
+<!-- Raw Text Feed / Bulk Edit Modal -->
+<div class="modal-backdrop" id="rawTextModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <span id="rawModalTitle">Edit Raw Text</span>
+      <button type="button" class="cw-btn" onclick="closeRawTextModal()">✕</button>
+    </div>
+    <div class="modal-body" id="rawModalBody"></div>
+  </div>
+</div>
+
+<!-- Add New Text Modal -->
+<div class="modal-backdrop" id="newDocModal">
+  <div class="modal-card" style="width:min(680px,95vw);">
+    <div class="modal-head">
+      <span>New Text</span>
+      <button type="button" class="cw-btn" onclick="closeNewDocModal()">✕</button>
+    </div>
+    <div class="modal-body" id="newDocModalBody"></div>
+  </div>
+</div>
+
+<!-- Create / Rename Library Folder Modal -->
+<div class="modal-backdrop" id="folderModal">
+  <div class="modal-card" style="width:min(460px,94vw);">
+    <div class="modal-head">
+      <span id="folderModalTitle">New Folder</span>
+      <button type="button" class="cw-btn" onclick="closeFolderModal()">✕</button>
+    </div>
+    <div class="modal-body" id="folderModalBody"></div>
+  </div>
+</div>
+
+<!-- Edit Text Title & Info Modal -->
+<div class="modal-backdrop" id="editDocInfoModal">
+  <div class="modal-card" style="width:min(620px,95vw);">
+    <div class="modal-head">
+      <span id="editDocInfoTitle">Edit Text Info</span>
+      <button type="button" class="cw-btn" onclick="closeEditDocInfoModal()">✕</button>
+    </div>
+    <div class="modal-body" id="editDocInfoBody"></div>
+  </div>
+</div>
+
+<!-- Anchored Bottom-Left Sidebar Settings Menu -->
+<div class="sidebar-settings-menu" id="sidebarSettingsMenu"></div>
+
+<!-- Full Workspace Settings Modal (⌘,) -->
+<div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal();">
+  <div class="modal-card" style="width:min(660px,95vw);max-height:86vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span>Settings</span>
+      <button type="button" class="cw-btn" onclick="closeSettingsModal()">✕</button>
+    </div>
+    <div class="modal-body" id="settingsModalBody" style="overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- AI Edit Reminder Confirmation Pop-Up Modal -->
+<div class="modal-backdrop" id="aiEditConfirmModal" style="z-index:540;">
+  <div class="modal-card" style="width:min(640px,95vw);">
+    <div class="modal-head">
+      <span>✦ Confirm AI Text Edit</span>
+      <button type="button" class="cw-btn" onclick="resolveAiEditConfirmation('cancel')">✕</button>
+    </div>
+    <div class="modal-body" id="aiEditConfirmBody"></div>
+  </div>
+</div>
+
+<!-- PDF-to-原文 AI Extraction Modal -->
+<div class="modal-backdrop" id="pdfExtractModal" onclick="if(event.target===this) closePdfExtractModal();">
+  <div class="modal-card" style="width:min(700px,95vw);max-height:88vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span>✦ Extract Classical Japanese from PDF</span>
+      <button type="button" class="cw-btn" onclick="closePdfExtractModal()">✕</button>
+    </div>
+    <div class="modal-body" id="pdfExtractModalBody" style="overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- PDF Editorial Notes Import & Mapping Modal -->
+<div class="modal-backdrop" id="pdfNotesImportModal" onclick="if(event.target===this) closePdfNotesImportModal();">
+  <div class="modal-card" style="width:min(720px,95vw);max-height:88vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span id="pdfNotesImportModalTitle">✦ Import Editorial Notes from PDF</span>
+      <button type="button" class="cw-btn" onclick="closePdfNotesImportModal()">✕</button>
+    </div>
+    <div class="modal-body" id="pdfNotesImportModalBody" style="overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Export Word (.docx) Options Modal -->
+<div class="modal-backdrop" id="docxExportModal" onclick="if(event.target===this) closeDocxExportModal();">
+  <div class="modal-card" style="width:min(460px,94vw);">
+    <div class="modal-head">
+      <span>Export Word Document (.docx)</span>
+      <button type="button" class="cw-btn" onclick="closeDocxExportModal()">✕</button>
+    </div>
+    <div class="modal-body" id="docxExportModalBody"></div>
+  </div>
+</div>
+
+<!-- Separate Hidden-by-Default Dictionary Panel Modal -->
+<div class="modal-backdrop" id="dictPanelModal" onclick="if(event.target===this) closeDictionaryPanel();">
+  <div class="modal-card dict-panel-card">
+    <div class="modal-head dict-panel-head">
+      <div class="dict-panel-head-left">
+        <span>Dictionaries <span id="dictPanelCountBadge" style="font-weight:400;opacity:0.75;"></span></span>
+        <div class="seg-control" style="margin-left:10px;">
+          <button type="button" id="dictPanelTabSearch" class="active" onclick="setDictPanelView('search')">Search</button>
+          <button type="button" id="dictPanelTabManage" onclick="setDictPanelView('manage')">Manage</button>
+        </div>
+      </div>
+      <button type="button" class="cw-btn" onclick="closeDictionaryPanel()" title="Close Dictionary (Esc)">✕</button>
+    </div>
+    <div class="modal-body dict-panel-body" id="dictPanelBody"></div>
+  </div>
+</div>
+
+<!-- Floating Quick-Look Dictionary Popover -->
+<section class="dict-quick-popover" id="dictQuickPopover">
+  <div class="dict-resize-handle is-n" data-resize="n" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-s" data-resize="s" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-e" data-resize="e" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-w" data-resize="w" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-ne" data-resize="ne" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-nw" data-resize="nw" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-se" data-resize="se" aria-hidden="true"></div>
+  <div class="dict-resize-handle is-sw" data-resize="sw" aria-hidden="true"></div>
+  <div class="dict-quick-header" id="dictQuickHeader">
+    <button type="button" class="cw-btn" id="dictQuickBackBtn" onclick="quickDictStepHistory(-1)" title="Back" disabled>←</button>
+    <button type="button" class="cw-btn" id="dictQuickFwdBtn" onclick="quickDictStepHistory(1)" title="Forward" disabled>→</button>
+    <input type="text" id="dictQuickInput" class="dict-quick-input" placeholder="Quick lookup…" onkeydown="if(event.key==='Enter'){performQuickDictLookup(this.value, null);}">
+    <button type="button" class="cw-btn" onclick="promoteQuickDictToPanel()" title="Open in full Dictionary panel">↗</button>
+    <button type="button" class="cw-btn" onclick="closeQuickDictPopover()" title="Close (Esc)">✕</button>
+  </div>
+  <div class="dict-quick-tabs" id="dictQuickTabs"></div>
+  <div class="dict-quick-body" id="dictQuickBody"></div>
+  <div class="dict-quick-footer">
+    <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('copy', 'quick')">Copy</button>
+    <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('note', 'quick')">+ Add to Note</button>
+    <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="promoteQuickDictToPanel()">Full Dictionary ↗</button>
+  </div>
+</section>
+
+<div class="popover" id="popover"></div>
+<div class="hl-toolbar" id="hlToolbar"></div>
+<div class="note-hover-popup" id="noteHoverPopup" role="tooltip" aria-hidden="true"></div>
+
+<!-- Manage Attachments Modal -->
+<div class="modal-backdrop" id="manageSourcesModal" onclick="if(event.target===this) closeManageSourcesModal();">
+  <div class="modal-card" style="width:min(740px,95vw);max-height:88vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <span id="manageSourcesModalTitle">Attachments</span>
+      <button type="button" class="cw-btn" onclick="closeManageSourcesModal()">✕</button>
+    </div>
+    <div class="modal-body" id="manageSourcesModalBody" style="overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script src="./seed-corpus.js"></script>
+<script src="./export.js"></script>
+<script src="./dictionary.js"></script>
+<script src="./ai-agent.js"></script>
+<script src="./sources.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# macOS & Build Artifacts
+.DS_Store
+.build/
+Classical Japanese Workbench.app/
+
+# User Data & Attached Facsimiles
+Library Sources/
+training_corrections/
+
+# Bundled / Local ML Environments & Weights
+metom/.venv/
+metom/model_repo/
+metom/READY
+ndlkotenocr-lite/
