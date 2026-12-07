@@ -4396,6 +4396,53 @@ body.jp-horizontal .para-folio-chip {
 .sv-train-link:hover {
   text-decoration: underline;
 }
+.sv-engine-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 2px;
+}
+.sv-engine-seg button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #d0c8ba;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.sv-engine-seg button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.sv-engine-seg button.active {
+  background: var(--shu);
+  color: #fff;
+  font-weight: 600;
+}
+.sv-inspect-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sv-pop-engine-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
 .sv-metom-list {
   padding: 6px 11px 8px;
 }

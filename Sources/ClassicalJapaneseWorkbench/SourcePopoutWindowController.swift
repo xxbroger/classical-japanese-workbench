@@ -141,6 +141,8 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
         let page = max(1, (body["page"] as? Int) ?? 1)
         let files = body["files"] as? [String]
         let rot = (body["rotation"] as? Int) ?? 0
+        let defaultEngine = ParseqCropService.shared.isModelAvailable("v3") ? "v3" : "ndl_base"
+        let engine = (body["engine"] as? String) ?? defaultEngine
         let cropDict = (body["crop"] as? [String: Any]) ?? [:]
         let nx = CGFloat((cropDict["x"] as? Double) ?? Double((cropDict["x"] as? NSNumber)?.doubleValue ?? 0))
         let ny = CGFloat((cropDict["y"] as? Double) ?? Double((cropDict["y"] as? NSNumber)?.doubleValue ?? 0))
@@ -157,7 +159,8 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
                     files: files,
                     crop: norm,
                     rotationDegrees: rot,
-                    topK: 8
+                    topK: 8,
+                    engine: engine
                 )
                 DispatchQueue.main.async {
                     self?.sendPopoutJSON(fn: "window.__onPopoutMetomResult", payload: res)
@@ -288,6 +291,13 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
           }
           .folio-pill { font-size: 11.5px; color: #d8d0c1; padding: 0 4px; min-width: 50px; text-align: center; }
           .empty { color: #a9a193; font-size: 13px; text-align: center; }
+          .eng-seg { display: inline-flex; border: 1px solid rgba(255,255,255,0.16); border-radius: 5px; overflow: hidden; background: #26231f; }
+          .eng-seg button { border: none; border-radius: 0; padding: 3px 7px; font-size: 11px; background: transparent; color: #cfc7b8; }
+          .eng-seg button + button { border-left: 1px solid rgba(255,255,255,0.12); }
+          .eng-seg button.active { background: #a23a2a; color: #fff; }
+          .pop-eng-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+          .pop-eng-bar .eng-seg { flex: 1; }
+          .pop-eng-bar .eng-seg button { flex: 1; text-align: center; }
         </style>
         </head>
         <body>
@@ -306,7 +316,12 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
             <button id="zoomLbl" onclick="fitPage()">Fit</button>
             <button onclick="adjZoom(0.2)">+</button>
             <button onclick="rotate90()" title="Rotate 90°">⟳</button>
-            <button id="inspectBtn" onclick="toggleInspect()" title="Drag a box around 1 character or a short strip — runs NDL PARSeq + SakanaAI/Metom offline">🔍 Inspect</button>
+            <button id="inspectBtn" onclick="toggleInspect()" title="Drag a box around 1 character or a short strip — offline crop recognition">🔍 Inspect</button>
+            <span class="eng-seg" id="barEngSeg" title="Active crop recognition model">
+              <button data-eng="v3" class="active" onclick="setEngine('v3', false)">Custom v3</button>
+              <button data-eng="ndl_base" onclick="setEngine('ndl_base', false)">NDL Lite</button>
+              <button data-eng="metom" onclick="setEngine('metom', false)">Metom</button>
+            </span>
             <span style="margin-left:auto;display:inline-flex;gap:6px;">
               <button onclick="revealFinder()">Show in Finder</button>
               <button onclick="ocrCurrent()">📜 OCR Page</button>
@@ -317,7 +332,7 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
           <div class="marquee" id="marquee"></div>
           <div class="metom-pop" id="metomPop"></div>
           <script>
-            let st = { witnesses: [], activeWitnessId: "", page: 1, zoom: 0, baseHeight: 820, spread: false, rot: 0, inspect: false, lastReq: null };
+            let st = { witnesses: [], activeWitnessId: "", page: 1, zoom: 0, baseHeight: 820, spread: false, rot: 0, inspect: false, engine: "v3", lastReq: null, lastRes: null };
             let zoomUpgradeTimer = null;
             let gestureBaseZoom = 1.0;
             function post(event, extra) {
@@ -345,11 +360,38 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
               }
               return "source://pdf/" + p + "?path=" + encPath + "&maxPx=" + maxPx;
             }
+            function engineLabel(eng) {
+              if (eng === "v3") return "Fine-Tuned v3";
+              if (eng === "ndl_base") return "NDL Lite (Original)";
+              if (eng === "metom") return "SakanaAI/Metom";
+              return eng || "Fine-Tuned v3";
+            }
+            function syncBarEngineUI() {
+              const seg = document.getElementById("barEngSeg");
+              if (!seg) return;
+              seg.querySelectorAll("button[data-eng]").forEach(b => {
+                b.classList.toggle("active", b.getAttribute("data-eng") === st.engine);
+              });
+            }
+            function setEngine(eng, rerunPopover) {
+              if (!eng) return;
+              st.engine = eng;
+              syncBarEngineUI();
+              post("inspectEngineChanged", { engine: eng });
+              if (rerunPopover && st.lastReq) {
+                st.lastReq = Object.assign({}, st.lastReq, { engine: eng });
+                const pop = document.getElementById("metomPop");
+                pop.classList.add("open");
+                pop.innerHTML = `<div style="font-size:12px;color:#ccc;">🔍 Analyzing crop with ${esc(engineLabel(eng))}…</div>`;
+                post("metomInspect", st.lastReq);
+              }
+            }
             window.__receiveSourceState = function(payload) {
               st.witnesses = Array.isArray(payload.witnesses) ? payload.witnesses : [];
               st.activeWitnessId = payload.activeWitnessId || (st.witnesses[0] && st.witnesses[0].id) || "";
               st.page = Math.max(1, Number(payload.page) || 1);
               if (typeof payload.spread === "boolean") st.spread = payload.spread;
+              if (payload.inspectEngine) { st.engine = payload.inspectEngine; syncBarEngineUI(); }
               render();
             };
             function toggleInspect() {
@@ -450,32 +492,47 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
               stage.innerHTML = `<div class="spread">${html}</div>`;
             }
 
+            function popEngineBarHtml(activeEng) {
+              return `<div class="pop-eng-bar"><span class="eng-seg">` +
+                `<button class="${activeEng === 'v3' ? 'active' : ''}" onclick="setEngine('v3', true)">Custom v3</button>` +
+                `<button class="${activeEng === 'ndl_base' ? 'active' : ''}" onclick="setEngine('ndl_base', true)">NDL Lite</button>` +
+                `<button class="${activeEng === 'metom' ? 'active' : ''}" onclick="setEngine('metom', true)">Metom</button>` +
+                `</span></div>`;
+            }
             window.__onPopoutMetomResult = function(res) {
               st.lastRes = res;
               const pop = document.getElementById("metomPop");
               pop.classList.add("open");
+              const activeEng = (res && res.engine) || st.engine || "v3";
+              const engBar = popEngineBarHtml(activeEng);
               if (res && res.needsInstall) {
-                pop.innerHTML = `<div style="font-weight:600;margin-bottom:6px;">🔍 SakanaAI/Metom Setup</div><div style="font-size:12px;color:#c2b9aa;line-height:1.45;margin-bottom:10px;">Download SakanaAI/Metom (~23 MB) once to enable instant offline Kuzushiji character recognition.</div><button class="active" style="width:100%;" onclick="installMetomNow(this)">⬇ Download &amp; Set Up Metom</button>`;
+                pop.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:600;">🔍 SakanaAI/Metom Setup</span><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${engBar}<div style="font-size:12px;color:#c2b9aa;line-height:1.45;margin-bottom:10px;">Download SakanaAI/Metom (~23 MB) once to enable instant offline Kuzushiji character recognition.</div><button class="active" style="width:100%;" onclick="installMetomNow(this)">⬇ Download &amp; Set Up Metom</button>`;
                 return;
               }
               if (!res || !res.ok) {
-                pop.innerHTML = `<div style="color:#f28b7b;font-size:12px;">${esc((res && res.error) || "Recognition failed")}</div>`;
+                pop.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-weight:600;">Script Inspector</span><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${engBar}<div style="color:#f28b7b;font-size:12px;">${esc((res && res.error) || "Recognition failed")}</div>`;
                 return;
               }
+              const label = res.modelLabel || engineLabel(activeEng);
               const pq = res.parseq || {};
               const pqText = (pq.ok && pq.text) ? String(pq.text) : "";
               const pqJs = esc(pqText).replace(/'/g, "\\\\'");
               const pqConf = (pq.ok && typeof pq.confidence === "number") ? (Math.round(pq.confidence * 1000) / 10).toFixed(1) + "%" : "";
-              const pqHtml = pq.available ? `<div style="padding:8px;margin-bottom:8px;background:rgba(255,255,255,0.05);border-radius:6px;"><div style="font-size:10.5px;color:#b5ac9d;margin-bottom:4px;display:flex;justify-content:space-between;"><span>NDL PARSeq (Kuzushiji + Kaisho)</span><span>${pqConf} · ${pq.elapsedMs || 0}ms</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span style="font-family:'Hiragino Mincho ProN',serif;font-size:21px;user-select:text;">${esc(pqText || "(empty)")}</span>${pqText ? `<span style="display:inline-flex;gap:4px;"><button onclick="post('metomDict',{char:'${pqJs}'})">辞書</button><button class="active" onclick="post('metomInsert',{char:'${pqJs}'})">Insert</button></span>` : ""}</div></div>` : "";
+              let bodyHtml = "";
+              if (activeEng === "metom") {
+                const rows = (res.candidates || []).slice(0, 6).map(c => {
+                  const pct = Math.round((c.prob || 0) * 1000) / 10;
+                  const chJs = esc(c.char).replace(/'/g, "\\\\'");
+                  return `<div class="m-row"><span class="m-char">${esc(c.char)}</span><div style="flex:1;font-size:11px;color:#bfb6a7;"><div>${pct}% <span style="opacity:0.65;">${esc(c.codepoint)}</span></div><div style="height:4px;background:#333;border-radius:2px;margin-top:2px;"><div style="height:100%;width:${Math.min(100, pct)}%;background:#d65a47;border-radius:2px;"></div></div></div><button onclick="post('metomDict',{char:'${chJs}'})">辞書</button><button onclick="post('metomInsert',{char:'${chJs}'})">Insert</button></div>`;
+                }).join("");
+                bodyHtml = `<div style="font-size:10.5px;color:#9e9587;margin-bottom:3px;">${esc(label)} · ${res.elapsedMs || 0}ms</div>${rows || '<div style="font-size:11.5px;color:#aaa;">No candidates.</div>'}`;
+              } else {
+                bodyHtml = `<div style="padding:8px;margin-bottom:8px;background:rgba(255,255,255,0.05);border-radius:6px;"><div style="font-size:10.5px;color:#b5ac9d;margin-bottom:4px;display:flex;justify-content:space-between;"><span>${esc(label)}</span><span>${pqConf}${pqConf ? ' · ' : ''}${pq.elapsedMs || res.elapsedMs || 0}ms</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span style="font-family:'Hiragino Mincho ProN',serif;font-size:21px;user-select:text;">${esc(pqText || (pq.error || "(empty)"))}</span>${pqText ? `<span style="display:inline-flex;gap:4px;"><button onclick="post('metomDict',{char:'${pqJs}'})">辞書</button><button class="active" onclick="post('metomInsert',{char:'${pqJs}'})">Insert</button></span>` : ""}</div></div>`;
+              }
               const defVal = pqText || ((res.candidates && res.candidates[0] && res.candidates[0].char) || "");
               const savedCnt = res.savedCorrectionCount || 0;
-              const trainHtml = `<div style="padding:7px;margin-bottom:8px;background:rgba(43,69,112,0.22);border-radius:6px;"><div style="display:flex;gap:5px;"><input id="popTrainInp" type="text" value="${esc(defVal)}" style="flex:1;min-width:0;user-select:text;" placeholder="True text for fine-tuning…"><button class="active" onclick="savePopoutCorrection()">Save Pair</button></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:#b5ac9d;margin-top:4px;"><span id="popTrainSt">${savedCnt} saved pair${savedCnt === 1 ? "" : "s"}</span><a href="#" onclick="event.preventDefault();post('parseqRevealCorrections',{});" style="color:#a6c4f0;text-decoration:none;">Folder ↗</a></div></div>`;
-              const rows = (res.candidates || []).slice(0, 5).map(c => {
-                const pct = Math.round((c.prob || 0) * 1000) / 10;
-                const chJs = esc(c.char).replace(/'/g, "\\\\'");
-                return `<div class="m-row"><span class="m-char">${esc(c.char)}</span><div style="flex:1;font-size:11px;color:#bfb6a7;"><div>${pct}% <span style="opacity:0.65;">${esc(c.codepoint)}</span></div><div style="height:4px;background:#333;border-radius:2px;margin-top:2px;"><div style="height:100%;width:${Math.min(100, pct)}%;background:#d65a47;border-radius:2px;"></div></div></div><button onclick="post('metomDict',{char:'${chJs}'})">辞書</button><button onclick="post('metomInsert',{char:'${chJs}'})">Insert</button></div>`;
-              }).join("");
-              pop.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">${res.cropDataUrl ? `<img src="${res.cropDataUrl}" style="width:42px;height:42px;object-fit:contain;background:#fff;border-radius:4px;">` : ""}<div style="flex:1;"><div style="font-size:12px;font-weight:600;">Script Inspector</div><div style="font-size:10.5px;color:#9e9587;">NDL PARSeq + Metom · offline</div></div><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${pqHtml}${trainHtml}<div style="font-size:10.5px;color:#9e9587;margin-bottom:3px;">SakanaAI/Metom · Kuzushiji Single-Char</div>${rows}`;
+              const trainHtml = `<div style="padding:7px;margin-top:8px;background:rgba(43,69,112,0.22);border-radius:6px;"><div style="display:flex;gap:5px;"><input id="popTrainInp" type="text" value="${esc(defVal)}" style="flex:1;min-width:0;user-select:text;" placeholder="True text for fine-tuning…"><button class="active" onclick="savePopoutCorrection()">Save Pair</button></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:#b5ac9d;margin-top:4px;"><span id="popTrainSt">${savedCnt} saved pair${savedCnt === 1 ? "" : "s"}</span><a href="#" onclick="event.preventDefault();post('parseqRevealCorrections',{});" style="color:#a6c4f0;text-decoration:none;">Folder ↗</a></div></div>`;
+              pop.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">${res.cropDataUrl ? `<img src="${res.cropDataUrl}" style="width:42px;height:42px;object-fit:contain;background:#fff;border-radius:4px;">` : ""}<div style="flex:1;"><div style="font-size:12px;font-weight:600;">Script Inspector</div><div style="font-size:10.5px;color:#9e9587;">${esc(label)} · offline</div></div><button onclick="document.getElementById('metomPop').classList.remove('open')">✕</button></div>${engBar}${bodyHtml}${trainHtml}`;
             };
             window.savePopoutCorrection = function() {
               const inp = document.getElementById("popTrainInp");
@@ -568,12 +625,13 @@ final class SourcePopoutWindowController: NSWindowController, NSWindowDelegate, 
                     page: pNum,
                     files: wit.files || [],
                     rotation: st.rot,
+                    engine: st.engine || "v3",
                     crop: { x: (x1 - rect.left) / rect.width, y: (y1 - rect.top) / rect.height, w: w / rect.width, h: h / rect.height }
                   };
                   st.lastReq = req;
                   const pop = document.getElementById("metomPop");
                   pop.classList.add("open");
-                  pop.innerHTML = '<div style="font-size:12px;color:#ccc;">🔍 Analyzing character with SakanaAI/Metom…</div>';
+                  pop.innerHTML = `<div style="font-size:12px;color:#ccc;">🔍 Analyzing crop with ${esc(engineLabel(st.engine))}…</div>`;
                   post("metomInspect", req);
                 }
               });

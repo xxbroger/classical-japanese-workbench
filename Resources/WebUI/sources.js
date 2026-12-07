@@ -15,6 +15,7 @@ const sourceViewerState = {
   rotation: 0,
   ocrBusy: false,
   inspectMode: false,
+  inspectEngine: "v3", // "v3" | "ndl_base" | "metom"
   metomStatus: { installed: false, installing: false, metomDir: "", message: "" },
   lastMetomRequest: null,
   // Per-doc viewer position memory: docId -> { witnessId, page }
@@ -148,6 +149,9 @@ window.loadSourceViewerPrefs = function(prefsObj) {
   if (Array.isArray(prefsObj.sourceExpandedSidebarDocIds)) {
     sourceViewerState.expandedSidebarDocIds = new Set(prefsObj.sourceExpandedSidebarDocIds.map(String));
   }
+  if (prefsObj.sourceInspectEngine === "v3" || prefsObj.sourceInspectEngine === "ndl_base" || prefsObj.sourceInspectEngine === "metom") {
+    sourceViewerState.inspectEngine = prefsObj.sourceInspectEngine;
+  }
 };
 
 window.exportSourceViewerPrefs = function() {
@@ -158,7 +162,8 @@ window.exportSourceViewerPrefs = function() {
     sourceSpread: sourceViewerState.spread,
     sourceFitMode: sourceViewerState.fitMode,
     sourceDocViewPos: sourceViewerState.docViewPos,
-    sourceExpandedSidebarDocIds: Array.from(sourceViewerState.expandedSidebarDocIds || [])
+    sourceExpandedSidebarDocIds: Array.from(sourceViewerState.expandedSidebarDocIds || []),
+    sourceInspectEngine: sourceViewerState.inspectEngine
   };
 };
 
@@ -175,6 +180,9 @@ window.initSourceLibrarySystem = async function() {
       const mSt = await nativeBridge.invoke("metomStatus");
       if (mSt && typeof mSt === "object") {
         sourceViewerState.metomStatus = mSt;
+        if (sourceViewerState.inspectEngine === "v3" && mSt.parseq && mSt.parseq.v3Available === false && mSt.parseq.ndlBaseAvailable) {
+          sourceViewerState.inspectEngine = "ndl_base";
+        }
       }
     } catch (_) {}
   }
@@ -758,10 +766,10 @@ window.renderSourceViewerPane = function() {
         <button type="button" class="cw-btn" id="svZoomBtn" onclick="cycleSourceFitMode()" title="Cycle Fit Page / Fit Width / 100%">${zoomLabel}</button>
         <button type="button" class="cw-btn" onclick="adjustSourceZoom(0.2)" title="Zoom in">+</button>
         <button type="button" class="cw-btn" onclick="rotateSourcePage90()" title="Rotate 90°">⟳</button>
-        <button type="button" class="cw-btn ${sourceViewerState.inspectMode ? "active" : ""}" onclick="toggleSourceKuzushijiInspectMode()" title="Drag a box around 1 character or a short strip — runs NDL古典籍 PARSeq + SakanaAI/Metom offline">🔍 Inspect</button>
+        <button type="button" class="cw-btn ${sourceViewerState.inspectMode ? "active" : ""}" onclick="toggleSourceKuzushijiInspectMode()" title="Drag a box around 1 character or a short strip — choose Custom v3, NDL Lite, or Metom offline">🔍 Inspect</button>
       </div>
     </div>
-    ${sourceViewerState.inspectMode ? `<div class="sv-inspect-banner">Drag a box around <strong>1 character or a short strip</strong> — runs <strong>NDL PARSeq</strong> + <strong>Metom</strong> offline (Esc to exit)</div>` : ""}
+    ${sourceViewerState.inspectMode ? `<div class="sv-inspect-banner"><div class="sv-inspect-banner-row"><span>Drag a box around <strong>1 character or a short strip</strong> (Esc to exit)</span>${buildInspectEngineSegmentedHtml(sourceViewerState.inspectEngine, false)}</div></div>` : ""}
   `;
 
   let imgStyle = "";
@@ -1098,6 +1106,7 @@ function initSourceViewerStageInteractions() {
         page: targetPage,
         files: witness.files || [],
         rotation: sourceViewerState.rotation || 0,
+        engine: sourceViewerState.inspectEngine || "v3",
         crop: {
           x: (x1 - rect.left) / rect.width,
           y: (y1 - rect.top) / rect.height,
@@ -1136,17 +1145,62 @@ function initSourceViewerStageInteractions() {
   }, { passive: false });
 }
 
+function getInspectEngineLabel(eng) {
+  if (eng === "v3") return "Fine-Tuned v3";
+  if (eng === "ndl_base") return "NDL Lite (Original)";
+  if (eng === "metom") return "SakanaAI/Metom";
+  return "Fine-Tuned v3";
+}
+
+function buildInspectEngineSegmentedHtml(activeEng, rerunPopover) {
+  const rerunFlag = rerunPopover ? "true" : "false";
+  const eng = activeEng || sourceViewerState.inspectEngine || "v3";
+  return `
+    <span class="sv-engine-seg" title="Choose crop recognition model">
+      <button type="button" class="${eng === "v3" ? "active" : ""}" onclick="setSourceInspectEngine('v3', ${rerunFlag})">Custom v3</button>
+      <button type="button" class="${eng === "ndl_base" ? "active" : ""}" onclick="setSourceInspectEngine('ndl_base', ${rerunFlag})">NDL Lite</button>
+      <button type="button" class="${eng === "metom" ? "active" : ""}" onclick="setSourceInspectEngine('metom', ${rerunFlag})">Metom</button>
+    </span>
+  `;
+}
+
+window.setSourceInspectEngine = function(engine, rerunPopover) {
+  if (engine !== "v3" && engine !== "ndl_base" && engine !== "metom") return;
+  sourceViewerState.inspectEngine = engine;
+  if (typeof saveUiPreferences === "function") saveUiPreferences();
+  if (sourceViewerState.open) renderSourceViewerPane();
+  syncPopoutWindowIfOpen(false);
+  if (document.getElementById("settingsModal")?.classList.contains("open") && typeof renderSettingsModalBody === "function") {
+    renderSettingsModalBody();
+  }
+  if (rerunPopover && sourceViewerState.lastMetomRequest) {
+    const nextReq = Object.assign({}, sourceViewerState.lastMetomRequest.reqPayload, { engine });
+    runMetomCharacterInspect(nextReq, sourceViewerState.lastMetomRequest.anchorPos);
+  }
+};
+
+window.launchKotenCropOCRApp = async function() {
+  if (!nativeBridge.isAvailable) return;
+  try {
+    await nativeBridge.invoke("kotenAppLaunch");
+  } catch (err) {
+    alert("Could not open KotenCropOCR.app: " + ((err && err.message) || err));
+  }
+};
+
 async function runMetomCharacterInspect(reqPayload, anchorPos) {
   if (!nativeBridge.isAvailable) return;
-  sourceViewerState.lastMetomRequest = { reqPayload, anchorPos };
+  const engine = (reqPayload && reqPayload.engine) || sourceViewerState.inspectEngine || "v3";
+  const payload = Object.assign({}, reqPayload, { engine });
+  sourceViewerState.lastMetomRequest = { reqPayload: payload, anchorPos };
   const { pop } = ensureMetomOverlayElements();
   positionMetomPopover(pop, anchorPos);
-  pop.innerHTML = `<div class="sv-metom-loading">🔍 Analyzing crop with <strong>NDL PARSeq</strong> + <strong>Metom</strong>…</div>`;
+  pop.innerHTML = `<div class="sv-metom-loading">🔍 Analyzing crop with <strong>${escapeHtml(getInspectEngineLabel(engine))}</strong>…</div>`;
   pop.classList.add("open");
 
   try {
-    const res = await nativeBridge.invoke("metomInspectCrop", reqPayload);
-    if (res && res.needsInstall && !(res.parseq && res.parseq.ok)) {
+    const res = await nativeBridge.invoke("metomInspectCrop", payload);
+    if (res && res.needsInstall) {
       if (res.status) sourceViewerState.metomStatus = res.status;
       renderMetomInstallPromptInPopover(pop);
       return;
@@ -1156,9 +1210,10 @@ async function runMetomCharacterInspect(reqPayload, anchorPos) {
   } catch (err) {
     pop.innerHTML = `
       <div class="sv-metom-head">
-        <strong>Character / Strip Inspector</strong>
+        <strong>Script Inspector</strong>
         <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
       </div>
+      <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml(engine, true)}</div>
       <div class="sv-metom-err">${escapeHtml((err && err.message) || String(err))}</div>
     `;
   }
@@ -1183,8 +1238,9 @@ function renderMetomInstallPromptInPopover(pop) {
       <span>🔍 Set Up SakanaAI/Metom</span>
       <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
     </div>
+    <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml("metom", true)}</div>
     <div class="sv-metom-install-body">
-      <p>Download <strong>SakanaAI/Metom</strong> (~23 MB Vision Transformer, Apache 2.0) once to classify single Kuzushiji characters 100% offline on your Mac.</p>
+      <p>Download <strong>SakanaAI/Metom</strong> (~23 MB Vision Transformer, Apache 2.0) once to classify single Kuzushiji characters 100% offline on your Mac — or switch to <strong>Custom v3</strong> / <strong>NDL Lite</strong> above.</p>
       <button type="button" class="btn active" style="width:100%;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">⬇ Download &amp; Set Up Metom</button>
     </div>
   `;
@@ -1223,78 +1279,15 @@ window.installMetomModelNow = async function(fromPopover) {
 };
 
 function renderMetomCandidatesInPopover(pop, res) {
+  const activeEng = (res && res.engine) || sourceViewerState.inspectEngine || "v3";
+  const modelLabel = (res && res.modelLabel) || getInspectEngineLabel(activeEng);
   const pq = (res && res.parseq && typeof res.parseq === "object") ? res.parseq : null;
   const metomObj = (res && res.metom && typeof res.metom === "object") ? res.metom : null;
   const candidates = (res && Array.isArray(res.candidates)) ? res.candidates : [];
   const savedCount = Number(res && res.savedCorrectionCount) || 0;
 
-  // 1. NDL PARSeq section
-  let parseqHtml = "";
-  if (pq && pq.ok) {
-    const pqText = String(pq.text || "");
-    const jsPqText = escapeHtml(pqText).replace(/'/g, "\\'");
-    const confPct = Math.round((Number(pq.confidence) || 0) * 1000) / 10;
-    const orientTag = pq.orientation === "horizontal" ? "横" : "縦";
-    const pqMs = pq.elapsedMs ? `${pq.elapsedMs} ms` : "offline";
-    const pqAlts = Array.isArray(pq.candidates) && pq.candidates.length > 1 && pqText.length <= 2
-      ? pq.candidates.slice(1, 6).map(c => {
-          const p = Math.round((Number(c.prob) || 0) * 1000) / 10;
-          const jsAlt = escapeHtml(c.char || "").replace(/'/g, "\\'");
-          return `<button type="button" class="sv-parseq-alt-chip" onclick="fillInspectCorrectionInput('${jsAlt}'); insertOrCopyMetomCandidate('${jsAlt}', null)" title="Insert / copy &amp; copy into correction box"><span>${escapeHtml(c.char || "")}</span><small>${p.toFixed(1)}%</small></button>`;
-        }).join("")
-      : "";
-    parseqHtml = `
-      <div class="sv-parseq-card">
-        <div class="sv-section-label">
-          <span>NDL古典籍 PARSeq</span>
-          <span class="sv-section-pill">${confPct.toFixed(1)}% · ${orientTag} · ${pqMs}</span>
-        </div>
-        <div class="sv-parseq-main">
-          <span class="sv-parseq-text" title="Click to fill correction box" onclick="fillInspectCorrectionInput('${jsPqText}')">${escapeHtml(pqText || "—")}</span>
-          ${pqText ? `
-            <div class="sv-parseq-actions">
-              <button type="button" class="cw-btn" onclick="lookupMetomCandidateInDict('${jsPqText}')" title="Look up in built-in MDict dictionaries">辞書</button>
-              <button type="button" class="cw-btn active" onclick="insertOrCopyMetomCandidate('${jsPqText}', this)" title="Insert at active editor cursor (or copy to clipboard)">Insert</button>
-            </div>
-          ` : ""}
-        </div>
-        ${pqAlts ? `<div class="sv-parseq-alts">${pqAlts}</div>` : ""}
-      </div>
-    `;
-  } else if (pq && pq.error) {
-    parseqHtml = `
-      <div class="sv-parseq-card">
-        <div class="sv-section-label"><span>NDL古典籍 PARSeq</span><span class="sv-section-pill">Unavailable</span></div>
-        <div style="font-size:11px;color:#b5ac9d;">${escapeHtml(pq.error)}</div>
-      </div>
-    `;
-  }
-
-  // 2. Passive Training-Pair Collector Bar
-  const defaultCorrection = (pq && pq.ok && pq.text) ? String(pq.text) : (candidates[0] ? String(candidates[0].char || "") : "");
-  const trainBarHtml = res && res.cropDataUrl ? `
-    <div class="sv-train-bar">
-      <div class="sv-train-row">
-        <input type="text" id="svTrainCorrectionInp" class="sv-train-inp" value="${escapeHtml(defaultCorrection)}" placeholder="Correct character(s)…" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCurrentInspectCorrection(document.getElementById('svTrainSaveBtn'));}">
-        <button type="button" id="svTrainSaveBtn" class="cw-btn active" onclick="saveCurrentInspectCorrection(this)" title="Save (crop PNG + verified label) to training_corrections/ for future PARSeq fine-tuning">Save Pair</button>
-      </div>
-      <div class="sv-train-meta">
-        <span id="svTrainSavedCount">Saved: ${savedCount} pair${savedCount === 1 ? "" : "s"}</span>
-        <button type="button" class="sv-train-link" onclick="revealTrainingCorrectionsInFinder()" title="Open training_corrections/ in Finder">Finder ↗</button>
-      </div>
-    </div>
-  ` : "";
-
-  // 3. SakanaAI/Metom Kuzushiji Top-K section
-  let metomSectionHtml = "";
-  if (metomObj && metomObj.needsInstall) {
-    metomSectionHtml = `
-      <div class="sv-section-label" style="padding:6px 10px 2px;"><span>SakanaAI/Metom</span><span class="sv-section-pill">Not Installed</span></div>
-      <div style="padding:6px 10px 10px;">
-        <button type="button" class="btn active" style="width:100%;font-size:11.5px;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">⬇ Download &amp; Set Up Metom (~23 MB)</button>
-      </div>
-    `;
-  } else {
+  let resultBodyHtml = "";
+  if (activeEng === "metom") {
     const rowsHtml = candidates.map((c, i) => {
       const pct = Math.round((Number(c.prob) || 0) * 1000) / 10;
       const pctStr = pct >= 0.1 ? `${pct.toFixed(1)}%` : "<0.1%";
@@ -1316,12 +1309,64 @@ function renderMetomCandidatesInPopover(pop, res) {
         </div>
       `;
     }).join("");
-    const metomMs = metomObj && metomObj.elapsedMs ? `${metomObj.elapsedMs} ms` : "Kuzushiji Top-K";
-    metomSectionHtml = `
-      <div class="sv-section-label" style="padding:6px 10px 2px;"><span>SakanaAI/Metom</span><span class="sv-section-pill">${metomMs}</span></div>
+    const metomMs = (metomObj && metomObj.elapsedMs) || (res && res.elapsedMs) ? `${(metomObj && metomObj.elapsedMs) || res.elapsedMs} ms` : "Kuzushiji Top-K";
+    resultBodyHtml = `
+      <div class="sv-section-label" style="padding:6px 10px 2px;"><span>${escapeHtml(modelLabel)}</span><span class="sv-section-pill">${metomMs}</span></div>
       <div class="sv-metom-list">${rowsHtml || `<div style="padding:8px;font-size:12px;color:#b5ac9d;">${escapeHtml((metomObj && metomObj.error) || "No Metom candidates returned.")}</div>`}</div>
     `;
+  } else if (pq && pq.ok) {
+    const pqText = String(pq.text || "");
+    const jsPqText = escapeHtml(pqText).replace(/'/g, "\\'");
+    const confPct = Math.round((Number(pq.confidence) || 0) * 1000) / 10;
+    const orientTag = pq.orientation === "horizontal" ? "横" : "縦";
+    const pqMs = pq.elapsedMs ? `${pq.elapsedMs} ms` : "offline";
+    const pqAlts = Array.isArray(pq.candidates) && pq.candidates.length > 1 && pqText.length <= 2
+      ? pq.candidates.slice(1, 6).map(c => {
+          const p = Math.round((Number(c.prob) || 0) * 1000) / 10;
+          const jsAlt = escapeHtml(c.char || "").replace(/'/g, "\\'");
+          return `<button type="button" class="sv-parseq-alt-chip" onclick="fillInspectCorrectionInput('${jsAlt}'); insertOrCopyMetomCandidate('${jsAlt}', null)" title="Insert / copy &amp; fill correction box"><span>${escapeHtml(c.char || "")}</span><small>${p.toFixed(1)}%</small></button>`;
+        }).join("")
+      : "";
+    resultBodyHtml = `
+      <div class="sv-parseq-card">
+        <div class="sv-section-label">
+          <span>${escapeHtml(modelLabel)}</span>
+          <span class="sv-section-pill">${confPct.toFixed(1)}% · ${orientTag} · ${pqMs}</span>
+        </div>
+        <div class="sv-parseq-main">
+          <span class="sv-parseq-text" title="Click to fill correction box" onclick="fillInspectCorrectionInput('${jsPqText}')">${escapeHtml(pqText || "—")}</span>
+          ${pqText ? `
+            <div class="sv-parseq-actions">
+              <button type="button" class="cw-btn" onclick="lookupMetomCandidateInDict('${jsPqText}')" title="Look up in built-in MDict dictionaries">辞書</button>
+              <button type="button" class="cw-btn active" onclick="insertOrCopyMetomCandidate('${jsPqText}', this)" title="Insert at active editor cursor (or copy to clipboard)">Insert</button>
+            </div>
+          ` : ""}
+        </div>
+        ${pqAlts ? `<div class="sv-parseq-alts">${pqAlts}</div>` : ""}
+      </div>
+    `;
+  } else {
+    resultBodyHtml = `
+      <div class="sv-parseq-card">
+        <div class="sv-section-label"><span>${escapeHtml(modelLabel)}</span><span class="sv-section-pill">Unavailable</span></div>
+        <div style="font-size:11px;color:#b5ac9d;">${escapeHtml((pq && pq.error) || (res && res.error) || "Model returned no text.")}</div>
+      </div>
+    `;
   }
+
+  const defaultCorrection = (pq && pq.ok && pq.text) ? String(pq.text) : (candidates[0] ? String(candidates[0].char || "") : "");
+  const trainBarHtml = res && res.cropDataUrl ? `
+    <div class="sv-train-bar">
+      <div class="sv-train-row">
+        <input type="text" id="svTrainCorrectionInp" class="sv-train-inp" value="${escapeHtml(defaultCorrection)}" placeholder="Correct character(s)…" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCurrentInspectCorrection(document.getElementById('svTrainSaveBtn'));}">
+        <button type="button" id="svTrainSaveBtn" class="cw-btn active" onclick="saveCurrentInspectCorrection(this)" title="Save (crop PNG + verified label) to training_corrections/ for future fine-tuning">Save Pair</button>
+      </div>
+      <div class="sv-train-meta">
+        <span id="svTrainSavedCount">Saved: ${savedCount} pair${savedCount === 1 ? "" : "s"}</span>
+        <button type="button" class="sv-train-link" onclick="revealTrainingCorrectionsInFinder()" title="Open training_corrections/ in Finder">Finder ↗</button>
+      </div>
+    </div>
+  ` : "";
 
   pop.innerHTML = `
     <div class="sv-metom-head">
@@ -1329,15 +1374,15 @@ function renderMetomCandidatesInPopover(pop, res) {
         ${res && res.cropDataUrl ? `<img src="${res.cropDataUrl}" class="sv-metom-crop-thumb" alt="Cropped glyph">` : ""}
         <div>
           <div style="font-weight:600;font-size:12.5px;">Manuscript Inspector</div>
-          <div style="font-size:10.5px;color:#a59c8e;">PARSeq + Metom · ${res && res.elapsedMs ? `${res.elapsedMs} ms` : "offline"}</div>
+          <div style="font-size:10.5px;color:#a59c8e;">${escapeHtml(modelLabel)} · ${res && res.elapsedMs ? `${res.elapsedMs} ms` : "offline"}</div>
         </div>
       </div>
       <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
     </div>
+    <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml(activeEng, true)}</div>
     <div class="sv-metom-scroll">
-      ${parseqHtml}
+      ${resultBodyHtml}
       ${trainBarHtml}
-      ${metomSectionHtml}
     </div>
   `;
 }
@@ -1449,14 +1494,15 @@ window.insertOrCopyMetomCandidate = function(ch, btnEl) {
 
 function buildPopoutSyncPayload(doc) {
   const targetDoc = doc || getActiveDoc();
-  if (!targetDoc) return { docTitle: "", witnesses: [], activeWitnessId: "", page: 1, spread: sourceViewerState.spread };
+  if (!targetDoc) return { docTitle: "", witnesses: [], activeWitnessId: "", page: 1, spread: sourceViewerState.spread, inspectEngine: sourceViewerState.inspectEngine || "v3" };
   const { witness, page } = getActiveWitnessAndPage(targetDoc);
   return {
     docTitle: targetDoc.title || "",
     witnesses: getDocWitnesses(targetDoc),
     activeWitnessId: witness ? witness.id : "",
     page,
-    spread: sourceViewerState.spread
+    spread: sourceViewerState.spread,
+    inspectEngine: sourceViewerState.inspectEngine || "v3"
   };
 }
 
@@ -1495,6 +1541,17 @@ window.__onSourcePopoutClosed = function() {
 
 window.__onSourcePopoutEvent = function(ev) {
   if (!ev || typeof ev !== "object") return;
+  if (ev.event === "inspectEngineChanged" && ev.engine) {
+    if (ev.engine === "v3" || ev.engine === "ndl_base" || ev.engine === "metom") {
+      sourceViewerState.inspectEngine = ev.engine;
+      if (typeof saveUiPreferences === "function") saveUiPreferences();
+      if (sourceViewerState.open) renderSourceViewerPane();
+      if (document.getElementById("settingsModal")?.classList.contains("open") && typeof renderSettingsModalBody === "function") {
+        renderSettingsModalBody();
+      }
+    }
+    return;
+  }
   const doc = getActiveDoc();
   if (!doc) return;
   if (ev.event === "pageChanged" && ev.witnessId) {
@@ -2085,20 +2142,45 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
       </div>
       <div class="settings-card-row" style="gap:12px;">
         <div style="min-width:0;flex:1;">
-          <strong>NDL古典籍 PARSeq Crop Recognizer (Kuzushiji + Kaisho/Kanbun)</strong>
-          <div class="settings-card-sub">Use <strong>🔍 Inspect</strong> in the Attachments Viewer to drag a box around 1 character or a short strip. Verified corrections saved via <strong>Save Pair</strong> accumulate in <code>training_corrections/</code> (${savedPairs} pair${savedPairs === 1 ? "" : "s"} saved).</div>
+          <strong>Default 🔍 Inspect Crop Model</strong>
+          <div class="settings-card-sub">Choose which offline model runs when you drag a box in the Attachments Viewer (you can also switch models live inside the Inspect banner or result popover).</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-          ${pqSt.available
-            ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
-            : `<span class="ai-key-pill">Not Found</span>`}
+          <select class="sv-wit-select" style="min-width:170px;" onchange="setSourceInspectEngine(this.value, false)">
+            <option value="v3" ${sourceViewerState.inspectEngine === "v3" ? "selected" : ""}>Fine-Tuned v3 (Custom)</option>
+            <option value="ndl_base" ${sourceViewerState.inspectEngine === "ndl_base" ? "selected" : ""}>Original NDL Lite</option>
+            <option value="metom" ${sourceViewerState.inspectEngine === "metom" ? "selected" : ""}>SakanaAI/Metom</option>
+          </select>
           <button type="button" class="btn btn-sm" onclick="revealTrainingCorrectionsInFinder()">Pairs Folder (${savedPairs})</button>
         </div>
       </div>
       <div class="settings-card-row" style="gap:12px;">
         <div style="min-width:0;flex:1;">
-          <strong>SakanaAI/Metom Single-Character Kuzushiji Classifier</strong>
-          <div class="settings-card-sub">Runs alongside NDL PARSeq in <strong>🔍 Inspect</strong> to provide ranked cursive character candidates + dictionary lookups offline.</div>
+          <strong>1. Fine-Tuned v3 PARSeq Model (<code>koten-parseq-custom-v3.onnx</code>)</strong>
+          <div class="settings-card-sub">Your custom fine-tuned crop recognizer from Koten Crop OCR (24×384, optimized for single-char and short vertical/horizontal crops).</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+          ${pqSt.v3Available
+            ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
+            : `<span class="ai-key-pill">Not Found</span>`}
+          ${pqSt.kotenAppAvailable ? `<button type="button" class="btn btn-sm" onclick="launchKotenCropOCRApp()" title="Launch standalone system-wide KotenCropOCR.app">Open KotenCropOCR.app ↗</button>` : ""}
+        </div>
+      </div>
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>2. Original NDL古典籍OCR-Lite PARSeq Model</strong>
+          <div class="settings-card-sub">Stock NDL Lite recognizer (32×384, Kuzushiji + Kaisho/Kanbun).</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          ${pqSt.ndlBaseAvailable
+            ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
+            : `<span class="ai-key-pill">Not Found</span>`}
+        </div>
+      </div>
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>3. SakanaAI/Metom Single-Character Kuzushiji Classifier</strong>
+          <div class="settings-card-sub">Ranked Top-K cursive character classifier (~23 MB Vision Transformer) for single-character Kuzushiji inspection.</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           ${mSt.installed

@@ -149,15 +149,17 @@ final class MetomService {
         crop: NormalizedCrop,
         rotationDegrees: Int,
         topK: Int = 8,
-        orientation: String = "auto"
+        orientation: String = "auto",
+        engine: String = "v3"
     ) throws -> [String: Any] {
         let dir = locateMetomDirectory()
-        let metomReady = isModelReady(in: dir)
-        let parseqReady = ParseqCropService.shared.isAvailable()
+        let selectedEngine = (engine == "ndl_base" || engine == "metom" || engine == "v3") ? engine : "v3"
 
-        guard metomReady || parseqReady else {
+        if selectedEngine == "metom" && !isModelReady(in: dir) {
             return [
                 "ok": false,
+                "engine": "metom",
+                "modelLabel": "SakanaAI/Metom",
                 "needsInstall": true,
                 "status": status()
             ]
@@ -197,86 +199,58 @@ final class MetomService {
         try pngData.write(to: tmpURL, options: .atomic)
         defer { try? FileManager.default.removeItem(at: tmpURL) }
 
-        let group = DispatchGroup()
-        let resLock = NSLock()
-        var parseqResult: [String: Any] = ["ok": false, "available": parseqReady]
-        var metomResult: [String: Any] = ["ok": false, "installed": metomReady]
+        let cropDataUrl = "data:image/png;base64,\(pngData.base64EncodedString())"
+        let savedCount = ParseqCropService.shared.savedCorrectionCount()
 
-        if parseqReady {
-            group.enter()
-            DispatchQueue.global(qos: .userInitiated).async {
-                defer { group.leave() }
-                do {
-                    let pRes = try ParseqCropService.shared.predictImage(
-                        at: tmpURL,
-                        topK: min(8, topK),
-                        orientation: orientation
-                    )
-                    resLock.lock()
-                    parseqResult = pRes
-                    resLock.unlock()
-                } catch {
-                    resLock.lock()
-                    parseqResult = [
-                        "ok": false,
-                        "available": true,
-                        "error": error.localizedDescription
-                    ]
-                    resLock.unlock()
-                }
+        if selectedEngine == "metom" {
+            var mRes = try workerQueue.sync { () throws -> [String: Any] in
+                try ensureWorkerRunningLocked(metomDir: dir, mockMode: false)
+                return try sendWorkerRequestLocked([
+                    "imagePath": tmpURL.path,
+                    "topK": max(1, min(15, topK))
+                ])
             }
+            mRes["installed"] = true
+            let metomCandidates = (mRes["candidates"] as? [[String: Any]]) ?? []
+            let elapsed = (mRes["elapsedMs"] as? Int) ?? 0
+            return [
+                "ok": true,
+                "engine": "metom",
+                "modelLabel": "SakanaAI/Metom",
+                "cropDataUrl": cropDataUrl,
+                "cropWidth": croppedCG.width,
+                "cropHeight": croppedCG.height,
+                "elapsedMs": elapsed,
+                "metom": mRes,
+                "candidates": metomCandidates,
+                "savedCorrectionCount": savedCount
+            ]
         }
 
-        if metomReady {
-            group.enter()
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                defer { group.leave() }
-                guard let self = self else { return }
-                do {
-                    var mRes = try self.workerQueue.sync { () throws -> [String: Any] in
-                        try self.ensureWorkerRunningLocked(metomDir: dir, mockMode: false)
-                        return try self.sendWorkerRequestLocked([
-                            "imagePath": tmpURL.path,
-                            "topK": max(1, min(15, topK))
-                        ])
-                    }
-                    mRes["installed"] = true
-                    resLock.lock()
-                    metomResult = mRes
-                    resLock.unlock()
-                } catch {
-                    resLock.lock()
-                    metomResult = [
-                        "ok": false,
-                        "installed": true,
-                        "error": error.localizedDescription
-                    ]
-                    resLock.unlock()
-                }
-            }
-        }
-
-        group.wait()
-
-        let metomOk = (metomResult["ok"] as? Bool) == true
-        let parseqOk = (parseqResult["ok"] as? Bool) == true
-        if !metomOk && !parseqOk {
-            let errMsg = (parseqResult["error"] as? String) ?? (metomResult["error"] as? String) ?? "Crop recognition failed."
+        // "v3" or "ndl_base" via ParseqCropService
+        let pRes = try ParseqCropService.shared.predictImage(
+            at: tmpURL,
+            topK: min(8, topK),
+            orientation: orientation,
+            modelId: selectedEngine
+        )
+        guard (pRes["ok"] as? Bool) == true else {
+            let errMsg = (pRes["error"] as? String) ?? "PARSeq recognition failed."
             throw NSError(domain: "MetomService", code: 15, userInfo: [NSLocalizedDescriptionKey: errMsg])
         }
-
-        let metomCandidates = (metomResult["candidates"] as? [[String: Any]]) ?? []
-        let primaryElapsed = (parseqResult["elapsedMs"] as? Int) ?? (metomResult["elapsedMs"] as? Int) ?? 0
+        let elapsed = (pRes["elapsedMs"] as? Int) ?? 0
+        let label = selectedEngine == "v3" ? "Fine-Tuned v3" : "NDL Lite (Original)"
         return [
             "ok": true,
-            "cropDataUrl": "data:image/png;base64,\(pngData.base64EncodedString())",
+            "engine": selectedEngine,
+            "modelLabel": label,
+            "cropDataUrl": cropDataUrl,
             "cropWidth": croppedCG.width,
             "cropHeight": croppedCG.height,
-            "elapsedMs": primaryElapsed,
-            "parseq": parseqResult,
-            "metom": metomResult,
-            "candidates": metomCandidates,
-            "savedCorrectionCount": ParseqCropService.shared.savedCorrectionCount()
+            "elapsedMs": elapsed,
+            "parseq": pRes,
+            "candidates": [],
+            "savedCorrectionCount": savedCount
         ]
     }
 

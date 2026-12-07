@@ -10,5 +10,6 @@ training_corrections/
 # Bundled / Local ML Environments & Weights
 metom/.venv/
 metom/model_repo/
+metom/models/
 metom/READY
 ndlkotenocr-lite/

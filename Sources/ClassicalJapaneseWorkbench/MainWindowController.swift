@@ -775,6 +775,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
             let rot = (body["rotation"] as? Int) ?? 0
             let topK = (body["topK"] as? Int) ?? 8
             let orientation = (body["orientation"] as? String) ?? "auto"
+            let defaultEngine = ParseqCropService.shared.isModelAvailable("v3") ? "v3" : "ndl_base"
+            let engine = (body["engine"] as? String) ?? defaultEngine
             let cropDict = (body["crop"] as? [String: Any]) ?? [:]
             let nx = CGFloat((cropDict["x"] as? Double) ?? Double((cropDict["x"] as? NSNumber)?.doubleValue ?? 0))
             let ny = CGFloat((cropDict["y"] as? Double) ?? Double((cropDict["y"] as? NSNumber)?.doubleValue ?? 0))
@@ -791,7 +793,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                         crop: normCrop,
                         rotationDegrees: rot,
                         topK: topK,
-                        orientation: orientation
+                        orientation: orientation,
+                        engine: engine
                     )
                     DispatchQueue.main.async { replyHandler(res, nil) }
                 } catch {
@@ -828,6 +831,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
 
         case "parseqRevealCorrections":
             let ok = ParseqCropService.shared.revealCorrectionsFolderInFinder()
+            replyHandler(["ok": ok], nil)
+
+        case "kotenAppLaunch":
+            let ok = ParseqCropService.shared.launchKotenCropOCRApp()
             replyHandler(["ok": ok], nil)
 
         default:

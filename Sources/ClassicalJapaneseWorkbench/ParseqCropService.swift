@@ -2,7 +2,8 @@ import AppKit
 import Foundation
 
 /// Native macOS service for crop-based Japanese manuscript OCR powered by
-/// NDL Lab's `ndlkotenocr-lite` PARSeq ONNX recognizer (`parseq-ndl-32x384-tiny-10.onnx`).
+/// NDL Lab's `ndlkotenocr-lite` PARSeq ONNX recognizer (`parseq-ndl-32x384-tiny-10.onnx`)
+/// and the user's fine-tuned custom v3 model (`koten-parseq-custom-v3.onnx`).
 /// Also stores user-verified `(crop.png, correctedText)` pairs in `training_corrections/`
 /// for future Colab fine-tuning.
 final class ParseqCropService {
@@ -14,6 +15,7 @@ final class ParseqCropService {
     private var workerProcess: Process?
     private var workerStdin: FileHandle?
     private var workerStdout: FileHandle?
+    private var loadedModelPath: String?
     private var stdoutRemainder = Data()
 
     private init() {}
@@ -22,40 +24,144 @@ final class ParseqCropService {
         return MetomService.shared.locateMetomDirectory().appendingPathComponent("parseq_crop_worker.py")
     }
 
-    func isAvailable() -> Bool {
-        guard let inst = KotenOCRService.shared.locateInstallation() else { return false }
+    func locateCharsetURL() -> URL? {
         let fm = FileManager.default
-        let modelPath = inst.srcDir.appendingPathComponent("model/parseq-ndl-32x384-tiny-10.onnx").path
-        let yamlPath = inst.srcDir.appendingPathComponent("config/NDLmoji.yaml").path
-        let workerPath = locateWorkerScript().path
-        return fm.fileExists(atPath: modelPath)
-            && fm.fileExists(atPath: yamlPath)
-            && fm.fileExists(atPath: workerPath)
+        var candidates: [URL] = []
+        if let inst = KotenOCRService.shared.locateInstallation() {
+            candidates.append(inst.srcDir.appendingPathComponent("config/NDLmoji.yaml"))
+        }
+        let home = fm.homeDirectoryForCurrentUser
+        candidates.append(home.appendingPathComponent("Library/Application Support/KotenCropOCR/config/NDLmoji.yaml"))
+        candidates.append(home.appendingPathComponent("Koten Crop OCR/prepared_dataset_v3/NDLmoji.yaml"))
+        for url in candidates {
+            if fm.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    func locateModelURL(for modelId: String) -> URL? {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let metomDir = MetomService.shared.locateMetomDirectory()
+
+        if modelId == "v3" {
+            let candidates: [URL] = [
+                metomDir.appendingPathComponent("models/koten-parseq-custom-v3.onnx"),
+                home.appendingPathComponent("Library/Application Support/KotenCropOCR/models/koten-parseq-custom-v3.onnx"),
+                home.appendingPathComponent("Koten Crop OCR/models/koten-parseq-custom-v3.onnx")
+            ]
+            for url in candidates {
+                if fm.fileExists(atPath: url.path) {
+                    return url
+                }
+            }
+            return nil
+        }
+
+        // Default / "ndl_base": original ndlkotenocr-lite 32x384 ONNX model
+        var baseCandidates: [URL] = []
+        if let inst = KotenOCRService.shared.locateInstallation() {
+            baseCandidates.append(inst.srcDir.appendingPathComponent("model/parseq-ndl-32x384-tiny-10.onnx"))
+        }
+        baseCandidates.append(home.appendingPathComponent("Library/Application Support/KotenCropOCR/models/base-ndl-parseq.onnx"))
+        for url in baseCandidates {
+            if fm.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    func locateKotenCropOCRApp() -> URL? {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let candidates: [URL] = [
+            home.appendingPathComponent("Koten Crop OCR/build/KotenCropOCR.app"),
+            URL(fileURLWithPath: "/Applications/KotenCropOCR.app"),
+            home.appendingPathComponent("Applications/KotenCropOCR.app")
+        ]
+        for url in candidates {
+            if fm.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    @discardableResult
+    func launchKotenCropOCRApp() -> Bool {
+        guard let appURL = locateKotenCropOCRApp() else { return false }
+        NSWorkspace.shared.open(appURL)
+        return true
+    }
+
+    func isModelAvailable(_ modelId: String) -> Bool {
+        guard KotenOCRService.shared.locateInstallation() != nil else { return false }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: locateWorkerScript().path),
+              locateCharsetURL() != nil,
+              locateModelURL(for: modelId) != nil else {
+            return false
+        }
+        return true
+    }
+
+    func isAvailable() -> Bool {
+        return isModelAvailable("v3") || isModelAvailable("ndl_base")
     }
 
     func status() -> [String: Any] {
-        let avail = isAvailable()
+        let v3Avail = isModelAvailable("v3")
+        let baseAvail = isModelAvailable("ndl_base")
+        let appURL = locateKotenCropOCRApp()
         return [
-            "available": avail,
+            "available": v3Avail || baseAvail,
+            "v3Available": v3Avail,
+            "ndlBaseAvailable": baseAvail,
+            "v3ModelPath": locateModelURL(for: "v3")?.path ?? "",
+            "ndlBaseModelPath": locateModelURL(for: "ndl_base")?.path ?? "",
+            "kotenAppAvailable": appURL != nil,
+            "kotenAppPath": appURL?.path ?? "",
             "savedCorrectionCount": savedCorrectionCount(),
             "correctionsDir": correctionsDirectoryURL().path,
-            "message": avail
-                ? "NDL古典籍 PARSeq ready (7,141 chars, Kuzushiji + Kaisho/Kanbun)"
-                : "ndlkotenocr-lite PARSeq model not found"
+            "message": v3Avail
+                ? "Fine-tuned v3 & Original NDL Lite PARSeq ready offline"
+                : (baseAvail ? "Original NDL Lite PARSeq ready offline" : "PARSeq model not found")
         ]
     }
 
-    func predictImage(at imageURL: URL, topK: Int = 6, orientation: String = "auto") throws -> [String: Any] {
-        guard let inst = KotenOCRService.shared.locateInstallation(), isAvailable() else {
+    func predictImage(at imageURL: URL, topK: Int = 6, orientation: String = "auto", modelId: String = "v3") throws -> [String: Any] {
+        guard let inst = KotenOCRService.shared.locateInstallation(),
+              let charsetURL = locateCharsetURL() else {
             return [
                 "ok": false,
                 "available": false,
-                "error": "ndlkotenocr-lite PARSeq model not found."
+                "modelId": modelId,
+                "error": "ndlkotenocr-lite runtime or NDLmoji.yaml not found."
+            ]
+        }
+
+        let effectiveModelId = (modelId == "v3" && locateModelURL(for: "v3") != nil) ? "v3" : (modelId == "ndl_base" ? "ndl_base" : "v3")
+        guard let modelURL = locateModelURL(for: effectiveModelId) else {
+            return [
+                "ok": false,
+                "available": false,
+                "modelId": effectiveModelId,
+                "error": effectiveModelId == "v3"
+                    ? "Fine-tuned v3 model (koten-parseq-custom-v3.onnx) not found."
+                    : "Original NDL Lite model (parseq-ndl-32x384-tiny-10.onnx) not found."
             ]
         }
 
         var resp = try workerQueue.sync { () throws -> [String: Any] in
-            try ensureWorkerRunningLocked(inst: inst, mockMode: false)
+            try ensureWorkerRunningLocked(
+                pythonURL: inst.pythonURL,
+                modelURL: modelURL,
+                charsetURL: charsetURL,
+                mockMode: false
+            )
             return try sendWorkerRequestLocked([
                 "imagePath": imageURL.path,
                 "topK": max(1, min(12, topK)),
@@ -63,6 +169,8 @@ final class ParseqCropService {
             ])
         }
         resp["available"] = true
+        resp["modelId"] = effectiveModelId
+        resp["modelName"] = modelURL.lastPathComponent
         return resp
     }
 
@@ -78,7 +186,7 @@ final class ParseqCropService {
         return workerQueue.sync {
             do {
                 stopWorkerLocked()
-                try ensureWorkerRunningLocked(inst: nil, mockMode: true)
+                try ensureWorkerRunningLocked(pythonURL: nil, modelURL: nil, charsetURL: nil, mockMode: true)
                 let res = try sendWorkerRequestLocked(["imagePath": "/tmp/mock.png", "topK": 5])
                 stopWorkerLocked()
                 let ok = (res["ok"] as? Bool) == true
@@ -185,8 +293,16 @@ final class ParseqCropService {
 
     // MARK: - Persistent Worker Management (on `workerQueue`)
 
-    private func ensureWorkerRunningLocked(inst: KotenOCRService.Installation?, mockMode: Bool) throws {
-        if let proc = workerProcess, proc.isRunning, workerStdin != nil, workerStdout != nil {
+    private func ensureWorkerRunningLocked(
+        pythonURL: URL?,
+        modelURL: URL?,
+        charsetURL: URL?,
+        mockMode: Bool
+    ) throws {
+        let desiredPath = mockMode ? "__mock__" : (modelURL?.path ?? "")
+        if let proc = workerProcess, proc.isRunning,
+           workerStdin != nil, workerStdout != nil,
+           loadedModelPath == desiredPath {
             return
         }
         stopWorkerLocked()
@@ -197,11 +313,11 @@ final class ParseqCropService {
         if mockMode {
             pythonExec = URL(fileURLWithPath: "/usr/bin/python3")
             args = [workerScript.path, "--protocol-test"]
-        } else if let inst = inst {
-            pythonExec = inst.pythonURL
-            args = [workerScript.path, "--ndl-src", inst.srcDir.path]
+        } else if let py = pythonURL, let mURL = modelURL, let cURL = charsetURL {
+            pythonExec = py
+            args = [workerScript.path, "--model", mURL.path, "--charset", cURL.path]
         } else {
-            throw NSError(domain: "ParseqCropService", code: 10, userInfo: [NSLocalizedDescriptionKey: "ndlkotenocr-lite installation not found."])
+            throw NSError(domain: "ParseqCropService", code: 10, userInfo: [NSLocalizedDescriptionKey: "PARSeq model or runtime not found."])
         }
 
         let proc = Process()
@@ -222,6 +338,7 @@ final class ParseqCropService {
         workerProcess = proc
         workerStdin = inPipe.fileHandleForWriting
         workerStdout = outPipe.fileHandleForReading
+        loadedModelPath = desiredPath
 
         guard let readyLine = readLineFromWorkerLocked(),
               let readyObj = (try? JSONSerialization.jsonObject(with: readyLine)) as? [String: Any],
@@ -289,6 +406,7 @@ final class ParseqCropService {
         workerProcess = nil
         workerStdin = nil
         workerStdout = nil
+        loadedModelPath = nil
         stdoutRemainder.removeAll()
     }
 }
