@@ -3685,7 +3685,8 @@ function showCompanionEditor() {
 }
 
 function cwPopoutSupported() {
-  return Boolean(window.__IS_NATIVE_MAC_APP__) && !IS_CW_POPOUT && nativeBridge.isAvailable;
+  // Mac app, or another native shell that can open real windows (Windows app sets __CJW_CAN_POPOUT__)
+  return Boolean(window.__IS_NATIVE_MAC_APP__ || window.__CJW_CAN_POPOUT__) && !IS_CW_POPOUT && nativeBridge.isAvailable;
 }
 
 function cwPopoutFocusPayload() {
