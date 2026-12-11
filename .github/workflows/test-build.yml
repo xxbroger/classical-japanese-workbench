@@ -26,7 +26,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel build machines by default: GitHub's Apple-silicon ones are often short of capacity.
+    # The app is built universal (arm64 + x86_64), so it runs on both. To use Apple silicon instead,
+    # set the repository variable CJW_MAC_RUNNER to macos-15.
+    runs-on: ${{ vars.CJW_MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -51,9 +54,12 @@ jobs:
           echo "Building $VERSION (runtime r$RUNTIME) for $REPO"
 
       - name: Compile and assemble the app (build.sh)
+        env:
+          CJW_ARCHS: arm64 x86_64
         run: |
           swiftc --version
           bash build.sh
+          lipo -info "Classical Japanese Workbench.app/Contents/MacOS/ClassicalJapaneseWorkbench"
 
       - name: Add the OCR worker scripts and sign
         run: |

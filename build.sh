@@ -11,26 +11,38 @@ CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-echo "==> Compiling native arm64 macOS executable ($EXEC_NAME)..."
+# CJW_ARCHS chooses the processor types: "arm64" (default, Apple silicon) or "arm64 x86_64" for a
+# universal app (GitHub's build uses that, so it can run on Intel build machines too)
+ARCHS="${CJW_ARCHS:-arm64}"
+echo "==> Compiling native macOS executable ($EXEC_NAME) for: $ARCHS..."
 BUILD_TMP="$(mktemp -d)"
 trap 'rm -rf "$BUILD_TMP"' EXIT
 
 # Build for macOS 13 and later (without -target, swiftc targets the macOS version of the
 # Mac doing the build, and the app then refuses to open on any older macOS)
-swiftc \
-  -target arm64-apple-macos13.0 \
-  -O \
-  -swift-version 5 \
-  -lz \
-  -framework AppKit \
-  -framework WebKit \
-  -framework PDFKit \
-  -framework Security \
-  -framework ImageIO \
-  -framework JavaScriptCore \
-  -framework UniformTypeIdentifiers \
-  Sources/ClassicalJapaneseWorkbench/*.swift \
-  -o "$BUILD_TMP/$EXEC_NAME"
+SLICES=()
+for ARCH in $ARCHS; do
+  swiftc \
+    -target "$ARCH-apple-macos13.0" \
+    -O \
+    -swift-version 5 \
+    -lz \
+    -framework AppKit \
+    -framework WebKit \
+    -framework PDFKit \
+    -framework Security \
+    -framework ImageIO \
+    -framework JavaScriptCore \
+    -framework UniformTypeIdentifiers \
+    Sources/ClassicalJapaneseWorkbench/*.swift \
+    -o "$BUILD_TMP/$EXEC_NAME-$ARCH"
+  SLICES+=("$BUILD_TMP/$EXEC_NAME-$ARCH")
+done
+if [[ ${#SLICES[@]} -eq 1 ]]; then
+  mv "${SLICES[0]}" "$BUILD_TMP/$EXEC_NAME"
+else
+  lipo -create "${SLICES[@]}" -output "$BUILD_TMP/$EXEC_NAME"
+fi
 
 echo "==> Generating native multi-resolution AppIcon.icns..."
 "$BUILD_TMP/$EXEC_NAME" --generate-icns "$SCRIPT_DIR/Resources/AppIcon.icns"
