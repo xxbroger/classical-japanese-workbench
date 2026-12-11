@@ -97,15 +97,14 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 - **Editorial Layers**: `原文` → optional `書き下し` → parallel `English Translation` pane, with automatic sentence segmentation, 4-color highlights, scholarly **Notes** (exported as Word/Markdown footnotes), and private **Comments**.
 - **Export & Backup**: `.docx` (Word with footnotes), `.md` (shared Markdown), and `.json` full library backup/merge.
 
-### 4.2 Attachments System & Left Library Panel
-- **Unified `+Attachment` Flow**:
-  - Single `+Attachment` button across the left Library panel, Attachments Viewer empty state, and Manage Attachments modal.
-  - Backed by `sourceAttachFiles` in `MainWindowController.swift`, which opens a single `NSOpenPanel` restricted to supported viewer formats (**PDF, PNG, JPEG, TIFF, WebP, HEIC, GIF, BMP**, plus image folders) and supports multi-file selection (routing PDFs and images automatically).
-- **Expandable Left-Panel Attachments Tree (`app.js`, `sources.js`, `styles.css`)**:
-  - Every library item has a `▸ 📎` toggle button (showing the attachment count when files are attached) that expands/collapses a nested list of attachments directly beneath the text item (expanded state persisted in UI prefs).
-  - **Click** any attachment row to open that text and jump directly to that attachment in the viewer.
-  - **Inline Rename**, **Show in Finder**, **Delete** (with optional Trash prompt), and **Drag-and-Drop** reordering/moving across texts (automatically relocating files in Finder via `sourceRelocateDoc`).
-  - **Quick Footer**: `+Attachment` and `⚙` (Manage Attachments modal for `右開き`/`左開き`, folio numbering `1オ/1ウ` vs `p. 1`, page offset, and Finder folder sync).
+### 4.2 Attachments System & Left Library Panel (Libraries → Folders → Texts → Attachments)
+- **Layered file tree (`app.js` section 5, `sources.js`, `styles.css` "Layered file tree")** — ported from the web edition (Dec 2026):
+  - Several **Libraries** (`state.libraries = [{id, name, folders[]}]`, `doc.libraryId`; existing data lives in `lib_main` "My Library"). `state.folders` is kept as the union of all libraries' folders for backward compatibility.
+  - Nested **Folders** → **Texts** → **Attachments**; every level expands/collapses (prefs `libCollapsedLibraries`, `libCollapsedFolders` keyed `libId::path`; text expansion = `sourceExpandedSidebarDocIds`).
+  - Drag & drop texts and folders between folders and libraries, right-click / `⋯` menus on every row (library: rename, new folder, new text, delete; text: open, attachments viewer, attach, manage, edit info, show in Finder; attachment: open, rename, show in Finder, numbering & direction, delete), inline attachment rename, header `＋` for a new Library.
+  - Library pickers in New Text, Import Markdown and Edit Title & Info; JSON merge/replace and `.md` import keep Libraries (`export.js`).
+- **Unified `+Attachment` Flow**: `sourceAttachFiles` in `MainWindowController.swift` opens one `NSOpenPanel` for **PDF, PNG, JPEG, TIFF, WebP, HEIC, GIF, BMP** and image folders (multi-select, routes PDFs and images automatically).
+- Attachments are stored under `<Attachments root>/<Folder>/<Text Title>/` (default `Library Sources`), or inside the vault when one is open (4.6). Renaming/moving a text relocates its files (`sourceRelocateDoc`; skipped in vault mode, where the whole text folder moves).
 
 ### 4.3 Docked & Pop-Out Attachments Viewer
 - **Smooth Scroll & Trackpad Zoom (`sources.js`, `SourcePopoutWindowController.swift`)**:
@@ -131,7 +130,32 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 - **MDict Engine**: Read-only native Swift parser for `.mdx`/`.mdd` dictionaries with Quick-Look (`⌘D`), full panel (`⌥⌘D`), and historical kanji/kana normalization.
 - **AI Agent**: Supports 7+ providers plus local Ollama, live model discovery, before/after edit confirmation modal (with optional Auto-Allow), and one-click **Undo All Changes in Run** checkpointing.
 
+### 4.6 Library Vault (Obsidian-style folder) — Dec 2026
+- **What**: optional mode where the whole library lives as ordinary files in a folder the user chooses (Settings → *Library Vault, Attachments & Offline Manuscript AI* → **Open or Create Vault…**). Same on-disk format as the web edition's vault, so either app can open it:
+  ```
+  <Vault>/.workbench/vault.json        library ids / names / order, kun selections
+  <Vault>/.workbench/trash/<stamp>/…   texts deleted in the app (never hard-deleted)
+  <Vault>/<Library>/<Folder…>/<Text Title>/text.md   readable Markdown + embedded lossless JSON (CJW-DOC-DATA-V1)
+  <Vault>/<Library>/<Folder…>/<Text Title>/Edition Scan.pdf, Folio Scans/…   attachments (witness relPaths stored as "./…" in text.md)
+  ```
+- **Files**: `Resources/WebUI/vault-native.js` (all vault logic; port of the web `vault-browser.js` using path-based bridge calls) and `Sources/ClassicalJapaneseWorkbench/VaultManager.swift` (vault-scoped file operations; every path is resolved inside the vault root, `..` refused). `MainWindowController` routes every `vault…` action to `VaultManager.shared.handle(...)`. Config: `vault_config.json` in the app data folder (`vaultPath`, `active`, `pending`).
+- **Bridge actions**: `vaultGetInfo`, `vaultChooseFolder` (NSOpenPanel; only folders picked there, or the configured vault, can be activated), `vaultActivate`, `vaultAdoptSourceRoot`, `vaultDeactivate`, `vaultSetPending`, `vaultWalk` (Libraries/Folders/Texts, `text.md` + loose `.md` with optional contents; does not walk inside text folders), `vaultReadText`, `vaultWriteText` (atomic), `vaultMkdir`, `vaultExists`, `vaultMove`, `vaultRemoveIfEmpty`, `vaultCopyFromSources`, `vaultReveal`.
+- **Behavior**:
+  - `nativeBridge.loadBootData()` asks `CJWVault.bootLoad()` first; in vault mode the state comes from the folder and `workbench_state.json` stays as cache/safety net. `nativeBridge.saveState()` calls `CJWVault.onStateSaved()` → debounced (450 ms) write of only the changed `text.md` files.
+  - While a vault is open, `SourceLibraryManager`'s root = the vault folder, and `sourceDocLocation()` (`sources.js`) passes each text's vault folder to the attach/scan/reveal actions, so attachments land next to `text.md`.
+  - Rename/move a text or library in the app → its folder moves (witness paths shift). Delete → `.workbench/trash`. Empty folders are pruned.
+  - Finder / sync changes are picked up when the app regains focus (or ↻ in the sidebar header / Settings): loose `.md` files become texts (plain Markdown gets a path-derived id until its data is embedded), renamed text folders rename the text.
+  - Edits not yet written when the app quit are recovered from `workbench_state.json` (`pending` ids) on next launch.
+  - Missing vault folder at launch → overlay with **Try Again / Locate Vault… / Use the library saved in the app**.
+  - **Stop Using Vault** keeps the current library in `workbench_state.json`; attachments keep being read from the vault folder (it stays the attachments root).
+- **Tested** headlessly with a stub of the native bridge (create from library + copy attachments, attach inside vault, rename/move/delete, external add/rename, no-op rescan, recovery after quick quit, reopen, subfolder vault, missing-folder overlay). `VaultManager.swift` could not be compiled in the cloud session — first `./build.sh` is the compile check.
+
 ---
+
+### 4.7 Automatic Updates through GitHub — Dec 2026
+- `UpdateManager.swift`: checks the public releases repo (`CJWUpdateRepo`) on launch (every 12 h; every hour with test builds on) and via **Check for Updates…**. Asks before installing (Update and Restart / Later / Skip This Version), verifies the Ed25519 signature against `CJWUpdatePublicKey`, swaps the app and relaunches. Menu **Receive Test Builds** opts into GitHub pre-releases.
+- Full releases (`release.sh`, includes Python + models, `…-mac.zip`) vs. small core builds from GitHub Actions (`…-mac-core-r<CJWRuntimeVersion>.zip`; Python + models copied over from the installed app).
+- Workflow, secrets and rules: see `CLAUDE.md`. One-time setup: `setup-github.sh`.
 
 ## 5. Build, Test & Verification Workflow
 

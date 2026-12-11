@@ -202,8 +202,14 @@ final class ParseqCropService {
     // MARK: - Passive Fine-Tuning Correction Collector
 
     func correctionsDirectoryURL() -> URL {
-        let metomParent = MetomService.shared.locateMetomDirectory().deletingLastPathComponent()
-        return metomParent.appendingPathComponent("training_corrections", isDirectory: true)
+        let metomDir = MetomService.shared.locateMetomDirectory().standardizedFileURL
+        // Shared (packaged) app: the OCR runtime lives inside the signed, read-only app bundle,
+        // so saved training pairs go to the user's own data folder instead
+        let bundlePath = Bundle.main.bundleURL.standardizedFileURL.path
+        if metomDir.path.hasPrefix(bundlePath + "/") {
+            return StorageManager.shared.baseDirectoryURL.appendingPathComponent("training_corrections", isDirectory: true)
+        }
+        return metomDir.deletingLastPathComponent().appendingPathComponent("training_corrections", isDirectory: true)
     }
 
     func savedCorrectionCount() -> Int {

@@ -212,16 +212,45 @@ window.syncSourceTopbarButton = function() {
   }
 };
 
-window.buildSidebarDocSourceBadgeHtml = function(doc) {
+// Sidebar tree (app.js renderLibraryDocItem) — texts expand to show their attachments as leaf rows
+window.buildSidebarDocSourceBadgeHtml = function() { return ""; };
+window.buildSidebarDocAttachmentsDrawerHtml = function() { return ""; };
+
+window.buildSidebarAttachmentRowsHtml = function(doc, depth) {
   if (!doc) return "";
-  const count = Array.isArray(doc.witnesses) ? doc.witnesses.length : 0;
-  const isExpanded = sourceViewerState.expandedSidebarDocIds.has(doc.id);
-  const jsId = escapeHtml(doc.id).replace(/'/g, "\\'");
-  const countHtml = count > 0 ? `<span>${count}</span>` : "";
-  const title = isExpanded
-    ? "Hide attachments list"
-    : (count > 0 ? `Show ${count} attachment(s)` : "Show / add attachments");
-  return `<button type="button" class="lib-attach-toggle ${isExpanded ? "is-open" : ""} ${count > 0 ? "has-files" : ""}" draggable="false" onclick="event.stopPropagation(); toggleSidebarAttachmentsExpand('${jsId}')" title="${escapeHtml(title)}" aria-expanded="${isExpanded ? "true" : "false"}"><span class="lib-attach-caret">${isExpanded ? "▾" : "▸"}</span><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 5.2L6.4 10.4C5.6 11.2 4.3 11.2 3.5 10.4C2.7 9.6 2.7 8.3 3.5 7.5L9.1 1.9C10.3 0.7 12.2 0.7 13.4 1.9C14.6 3.1 14.6 5 13.4 6.2L7.7 11.9C6.1 13.5 3.5 13.5 1.9 11.9"/></svg>${countHtml}</button>`;
+  const witnesses = getDocWitnesses(doc);
+  const d = depth || 0;
+  const jsDocId = escapeHtml(doc.id).replace(/'/g, "\\'");
+  const isViewerOpen = doc.id === activeDocId && Boolean(sourceViewerState.open || sourceViewerState.poppedOut);
+  const activePair = isViewerOpen ? getActiveWitnessAndPage(doc) : { witness: null };
+  const renaming = sourceViewerState.renamingSidebarAttach;
+  const icons = (typeof LT_ICONS !== "undefined") ? LT_ICONS : {};
+  return witnesses.map(w => {
+    const jsWitId = escapeHtml(w.id).replace(/'/g, "\\'");
+    const isViewing = isViewerOpen && activePair.witness && activePair.witness.id === w.id;
+    const isRenaming = renaming && renaming.docId === doc.id && renaming.witId === w.id;
+    const isMissing = Boolean(sourceViewerState.missingWitnessIds && sourceViewerState.missingWitnessIds.has(w.id));
+    const meta = w.kind === "images" ? `${w.pageCount} img` : `${w.pageCount}p`;
+    const nameHtml = isRenaming
+      ? `<input type="text" class="lib-attach-rename-inp" id="libAttachRenameInp" value="${escapeHtml(w.title)}" onclick="event.stopPropagation()" onkeydown="onSidebarAttachRenameKeydown(event, '${jsDocId}', '${jsWitId}')" onblur="commitSidebarAttachRename('${jsDocId}', '${jsWitId}', this.value)">`
+      : `<span class="lt-name">${escapeHtml(w.title)}</span>`;
+    const tip = `${w.title} — ${w.kind === "images" ? `${w.pageCount} image(s)` : `PDF, ${w.pageCount} page(s)`}${isMissing ? "\nFile not stored in this browser — open it to locate the file" : ""}\nClick to view${isScribe ? " · double-click to rename · drag to reorder or move to another text" : ""}`;
+    return `
+      <div class="lt-row lt-attach ${isViewing ? "is-active" : ""} ${isMissing ? "is-missing" : ""} is-${w.kind === "images" ? "images" : "pdf"}" style="--depth:${d}"
+           draggable="${isScribe && !isRenaming ? "true" : "false"}" data-attach-doc-id="${escapeHtml(doc.id)}" data-attach-id="${escapeHtml(w.id)}"
+           onclick="event.stopPropagation(); ${isRenaming ? "" : `openSidebarAttachment('${jsDocId}', '${jsWitId}')`}"
+           ondblclick="event.stopPropagation(); ${isScribe && !isRenaming ? `startSidebarAttachRename('${jsDocId}', '${jsWitId}')` : ""}"
+           oncontextmenu="openLibraryTreeMenu(event, 'attachment', '${jsDocId}', '${jsWitId}')" title="${escapeHtml(tip)}">
+        <span class="lt-caret is-leaf" aria-hidden="true"></span>
+        <span class="lt-icon">${w.kind === "images" ? (icons.images || "") : (icons.pdf || "")}</span>
+        ${nameHtml}
+        ${isMissing ? `<span class="sv-missing-dot">!</span>` : ""}
+        ${!isRenaming ? `<span class="lt-meta">${escapeHtml(meta)}</span>
+        <span class="lt-actions">
+          <button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); openLibraryTreeMenu(event, 'attachment', '${jsDocId}', '${jsWitId}')" title="More actions">${icons.more || "⋯"}</button>
+        </span>` : ""}
+      </div>`;
+  }).join("");
 };
 
 window.toggleSidebarAttachmentsExpand = function(docId) {
@@ -236,48 +265,6 @@ window.toggleSidebarAttachmentsExpand = function(docId) {
   }
   if (typeof saveUiPreferences === "function") saveUiPreferences();
   if (typeof renderSidebar === "function") renderSidebar();
-};
-
-window.buildSidebarDocAttachmentsDrawerHtml = function(doc) {
-  if (!doc || !sourceViewerState.expandedSidebarDocIds.has(doc.id)) return "";
-  const witnesses = getDocWitnesses(doc);
-  const jsDocId = escapeHtml(doc.id).replace(/'/g, "\\'");
-  const isViewerOpen = doc.id === activeDocId && Boolean(sourceViewerState.open || sourceViewerState.poppedOut);
-  const activePair = isViewerOpen ? getActiveWitnessAndPage(doc) : { witness: null };
-  const renaming = sourceViewerState.renamingSidebarAttach;
-
-  const rowsHtml = witnesses.length === 0
-    ? `<div class="lib-attach-empty">No attachments yet</div>`
-    : witnesses.map(w => {
-        const jsWitId = escapeHtml(w.id).replace(/'/g, "\\'");
-        const isViewing = isViewerOpen && activePair.witness && activePair.witness.id === w.id;
-        const isRenaming = renaming && renaming.docId === doc.id && renaming.witId === w.id;
-        const nameHtml = isRenaming
-          ? `<input type="text" class="lib-attach-rename-inp" id="libAttachRenameInp" value="${escapeHtml(w.title)}" onclick="event.stopPropagation()" onkeydown="onSidebarAttachRenameKeydown(event, '${jsDocId}', '${jsWitId}')" onblur="commitSidebarAttachRename('${jsDocId}', '${jsWitId}', this.value)">`
-          : `<span class="lib-attach-name" title="${escapeHtml(w.title)} (${w.pageCount} ${w.pageCount === 1 ? "page" : "pages"}) — click to view${isScribe ? ", double-click to rename, drag to reorder/move" : ""}" ondblclick="event.stopPropagation(); ${isScribe ? `startSidebarAttachRename('${jsDocId}', '${jsWitId}')` : ""}">${escapeHtml(w.title)}</span>`;
-        return `
-          <div class="lib-attach-row ${isViewing ? "is-viewing" : ""}" draggable="${isScribe && !isRenaming ? "true" : "false"}" data-attach-doc-id="${escapeHtml(doc.id)}" data-attach-id="${escapeHtml(w.id)}" onclick="event.stopPropagation(); ${isRenaming ? "" : `openSidebarAttachment('${jsDocId}', '${jsWitId}')`}">
-            <svg class="ui-icon" style="width:11.5px;height:11.5px;opacity:0.6;" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 5.2L6.4 10.4C5.6 11.2 4.3 11.2 3.5 10.4C2.7 9.6 2.7 8.3 3.5 7.5L9.1 1.9C10.3 0.7 12.2 0.7 13.4 1.9C14.6 3.1 14.6 5 13.4 6.2L7.7 11.9C6.1 13.5 3.5 13.5 1.9 11.9"/></svg>
-            ${nameHtml}
-            ${!isRenaming ? `
-              <span class="lib-attach-actions" onclick="event.stopPropagation()">
-                ${isScribe ? `<button type="button" class="lib-icon-btn" draggable="false" onclick="startSidebarAttachRename('${jsDocId}', '${jsWitId}')" title="Rename attachment">✎</button>` : ""}
-                <button type="button" class="lib-icon-btn" draggable="false" onclick="revealSpecificWitnessInFinder('${jsDocId}', '${jsWitId}')" title="Show in Finder"><svg class="ui-icon" style="width:11.5px;height:11.5px;" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.8C13.46 4.6 14 5.14 14 5.8V11.8C14 12.46 13.46 13 12.8 13H3.2C2.54 13 2 12.46 2 11.8V4.2Z"/></svg></button>
-                ${isScribe ? `<button type="button" class="lib-icon-btn is-danger" draggable="false" onclick="removeWitnessFromDoc('${jsDocId}', '${jsWitId}')" title="Delete attachment">✕</button>` : ""}
-              </span>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
-
-  const footerHtml = isScribe
-    ? `<div class="lib-attach-footer" onclick="event.stopPropagation()">
-        <button type="button" class="lib-attach-add-btn" draggable="false" onclick="attachFilesToDoc('${jsDocId}')" title="Attach PDF or image files">+Attachment</button>
-        <button type="button" class="lib-attach-add-btn is-manage" draggable="false" onclick="openManageSourcesModal('${jsDocId}')" title="Configure numbering, direction &amp; Finder folder">⚙</button>
-      </div>`
-    : "";
-
-  return `<div class="lib-attach-drawer" data-attach-doc-id="${escapeHtml(doc.id)}">${rowsHtml}${footerHtml}</div>`;
 };
 
 window.openSidebarAttachment = function(docId, witId) {
@@ -461,7 +448,10 @@ window.buildBannerSourceActionsHtml = function(doc) {
   `;
 };
 
+// Paragraph ↔ attachment-page links were removed (not reliable enough): no page chips in the text
 window.buildParagraphSourceBadgeHtml = function(doc, para) {
+  return "";
+  // eslint-disable-next-line no-unreachable
   if (!doc || !para) return "";
   const jsParaId = escapeHtml(para.id).replace(/'/g, "\\'");
   if (para.sourceRef && para.sourceRef.witnessId) {
@@ -475,6 +465,8 @@ window.buildParagraphSourceBadgeHtml = function(doc, para) {
 };
 
 window.buildCompanionSourceAnchorBarHtml = function(doc, para) {
+  return "";
+  // eslint-disable-next-line no-unreachable
   if (!doc || !para) return "";
   const witnesses = getDocWitnesses(doc);
   const jsParaId = escapeHtml(para.id).replace(/'/g, "\\'");
@@ -599,6 +591,8 @@ window.jumpSourceViewerToParagraph = function(paraId, fallbackToEditorValues) {
 };
 
 window.onParagraphActivatedSyncSource = function(paraId) {
+  return; // the viewer no longer follows the text; users turn pages themselves
+  // eslint-disable-next-line no-unreachable
   if (!sourceViewerState.autoSync) return;
   if (!sourceViewerState.open && !sourceViewerState.poppedOut) return;
   const doc = getActiveDoc();
@@ -796,17 +790,12 @@ window.renderSourceViewerPane = function() {
   stageEl.classList.toggle("is-inspect-mode", Boolean(sourceViewerState.inspectMode));
   stageEl.innerHTML = `<div class="sv-spread-wrap">${spreadHtml}</div>`;
 
-  const targetParaId = (activeSelection && activeSelection.paraId) || (doc.paragraphs[0] && doc.paragraphs[0].id) || "";
   footEl.innerHTML = `
-    <label class="sv-autosync-chk" title="Automatically jump viewer when clicking paragraphs with linked folios">
-      <input type="checkbox" ${sourceViewerState.autoSync ? "checked" : ""} onchange="setSourceAutoSync(this.checked)">
-      <span>連動 Sync</span>
-    </label>
-    ${isScribe && targetParaId ? `<button type="button" class="cw-btn" onclick="linkParagraphToCurrentViewerPage('${escapeHtml(targetParaId).replace(/'/g, "\\'")}')" title="Link paragraph ${escapeHtml(targetParaId)} to ${escapeHtml(folioTag)}">📌 Pin ${escapeHtml(targetParaId)} → ${escapeHtml(folioTag)}</button>` : ""}
     <button type="button" class="cw-btn ${sourceViewerState.ocrBusy ? "active" : ""}" style="margin-left:auto;" onclick="ocrCurrentSourceViewerPage()" ${sourceViewerState.ocrBusy ? "disabled" : ""} title="Transcribe this page offline with NDL古典籍OCR-Lite and append to document">
       ${sourceViewerState.ocrBusy ? "📜 Running OCR…" : "📜 OCR This Page"}
     </button>
   `;
+  footEl.style.display = footEl.children.length ? "" : "none";
 };
 
 window.onSelectSourceWitness = function(witId) {
@@ -1152,12 +1141,18 @@ function getInspectEngineLabel(eng) {
   return "Fine-Tuned v3";
 }
 
+// The fine-tuned "Custom v3" model is personal and not part of the shared app: offer it only when installed
+function isCustomV3InspectModelAvailable() {
+  const ms = sourceViewerState.metomStatus;
+  return !(ms && ms.parseq && ms.parseq.v3Available === false);
+}
+
 function buildInspectEngineSegmentedHtml(activeEng, rerunPopover) {
   const rerunFlag = rerunPopover ? "true" : "false";
   const eng = activeEng || sourceViewerState.inspectEngine || "v3";
   return `
     <span class="sv-engine-seg" title="Choose crop recognition model">
-      <button type="button" class="${eng === "v3" ? "active" : ""}" onclick="setSourceInspectEngine('v3', ${rerunFlag})">Custom v3</button>
+      ${isCustomV3InspectModelAvailable() ? `<button type="button" class="${eng === "v3" ? "active" : ""}" onclick="setSourceInspectEngine('v3', ${rerunFlag})">Custom v3</button>` : ""}
       <button type="button" class="${eng === "ndl_base" ? "active" : ""}" onclick="setSourceInspectEngine('ndl_base', ${rerunFlag})">NDL Lite</button>
       <button type="button" class="${eng === "metom" ? "active" : ""}" onclick="setSourceInspectEngine('metom', ${rerunFlag})">Metom</button>
     </span>
@@ -1638,6 +1633,24 @@ window.ocrCurrentSourceViewerPage = async function() {
 // 7. ATTACH, MANAGE, REVEAL IN FINDER & RELOCATE ON RENAME/MOVE
 // ============================================================================
 
+// Where a text's attachments live, as (docFolder, docTitle) for the native source actions.
+// In a library vault that is the text's own vault folder (<Library>/<Folder…>/<Text>), which the
+// attachments root (the vault) resolves exactly; `reserve` creates it first (attaching files).
+async function sourceDocLocation(doc, reserve) {
+  const vault = window.CJWVault;
+  if (vault && vault.isReady()) {
+    let dir = vault.peekDocDir(doc.id);
+    if (reserve || !dir) {
+      try { dir = await vault.textDirForDoc(doc.id); } catch (err) { console.warn("Vault: could not reserve text folder", err); }
+    }
+    if (dir) {
+      const segs = dir.split("/").filter(Boolean);
+      return { docFolder: segs.slice(0, -1).join("/"), docTitle: segs[segs.length - 1] || "Untitled Text" };
+    }
+  }
+  return { docFolder: doc.folder || "", docTitle: doc.title || "Untitled Text" };
+}
+
 window.revealActiveSourceInFinder = async function() {
   if (!nativeBridge.isAvailable) return;
   const doc = getActiveDoc();
@@ -1648,8 +1661,7 @@ window.revealActiveSourceInFinder = async function() {
       relPath: witness.relPath,
       page,
       files: witness.files || [],
-      docFolder: doc.folder || "",
-      docTitle: doc.title || ""
+      ...(await sourceDocLocation(doc, false))
     });
   } else {
     await revealDocSourcesInFinder(doc.id);
@@ -1663,8 +1675,7 @@ window.revealDocSourcesInFinder = async function(docId) {
   const firstWit = Array.isArray(doc.witnesses) && doc.witnesses[0] ? doc.witnesses[0] : null;
   await nativeBridge.invoke("sourceRevealInFinder", {
     relPath: firstWit ? firstWit.relPath : "",
-    docFolder: doc.folder || "",
-    docTitle: doc.title || ""
+    ...(await sourceDocLocation(doc, false))
   });
 };
 
@@ -1679,8 +1690,7 @@ window.attachFilesToDoc = async function(docId) {
   if (!doc) return;
   try {
     const res = await nativeBridge.invoke("sourceAttachFiles", {
-      docFolder: doc.folder || "",
-      docTitle: doc.title || "Untitled Text"
+      ...(await sourceDocLocation(doc, true))
     });
     if (!res || !res.attached || !Array.isArray(res.witnesses) || !res.witnesses.length) return;
     const norms = normalizeWitnessesArray(res.witnesses);
@@ -1716,8 +1726,7 @@ window.attachPdfToDoc = async function(docId) {
   if (!doc) return;
   try {
     const res = await nativeBridge.invoke("sourceAttachPDF", {
-      docFolder: doc.folder || "",
-      docTitle: doc.title || "Untitled Text"
+      ...(await sourceDocLocation(doc, true))
     });
     if (!res || !res.attached) return;
     const norm = normalizeWitnessesArray([res])[0];
@@ -1750,8 +1759,7 @@ window.attachImagesToDoc = async function(docId) {
   if (!doc) return;
   try {
     const res = await nativeBridge.invoke("sourceAttachImages", {
-      docFolder: doc.folder || "",
-      docTitle: doc.title || "Untitled Text"
+      ...(await sourceDocLocation(doc, true))
     });
     if (!res || !res.attached) return;
     const norm = normalizeWitnessesArray([res])[0];
@@ -1788,8 +1796,7 @@ window.autoAttachExtractedSourceToDoc = async function(doc, pdfInfo, targetParag
       const paths = pdfInfo.files.map(f => f.path).filter(Boolean);
       if (!paths.length) return null;
       attachedRaw = await nativeBridge.invoke("sourceAttachImages", {
-        docFolder: doc.folder || "",
-        docTitle: doc.title || "Untitled Text",
+        ...(await sourceDocLocation(doc, true)),
         witnessTitle: pdfInfo.title || "",
         sourcePaths: paths
       });
@@ -1801,8 +1808,7 @@ window.autoAttachExtractedSourceToDoc = async function(doc, pdfInfo, targetParag
         attachedRaw = existing;
       } else {
         attachedRaw = await nativeBridge.invoke("sourceAttachPDF", {
-          docFolder: doc.folder || "",
-          docTitle: doc.title || "Untitled Text",
+          ...(await sourceDocLocation(doc, true)),
           witnessTitle: stem || pdfInfo.title || "Edition",
           sourcePath: pdfInfo.path
         });
@@ -1847,8 +1853,7 @@ window.syncDocSourcesFromFinder = async function(docId, silent) {
   try {
     const beforeCount = getDocWitnesses(doc).length;
     const res = await nativeBridge.invoke("sourceScanDocFolder", {
-      docFolder: doc.folder || "",
-      docTitle: doc.title || "Untitled Text",
+      ...(await sourceDocLocation(doc, false)),
       witnesses: getDocWitnesses(doc)
     });
     if (res && Array.isArray(res.witnesses)) {
@@ -1878,6 +1883,8 @@ function syncCurrentDocSourcesWithFinderQuietly() {
 
 window.relocateDocSourcesInFinderIfNeeded = async function(doc) {
   if (!nativeBridge.isAvailable || !doc || !Array.isArray(doc.witnesses) || !doc.witnesses.length) return;
+  // In a vault the whole text folder (text.md + attachments) moves with the text when it is saved
+  if (window.CJWVault && window.CJWVault.isActive()) return;
   try {
     const res = await nativeBridge.invoke("sourceRelocateDoc", {
       docFolder: doc.folder || "",
@@ -2099,8 +2106,7 @@ window.revealSpecificWitnessInFinder = async function(docId, witId) {
   if (!doc || !wit) return;
   await nativeBridge.invoke("sourceRevealInFinder", {
     relPath: wit.relPath,
-    docFolder: doc.folder || "",
-    docTitle: doc.title || ""
+    ...(await sourceDocLocation(doc, false))
   });
 };
 
@@ -2119,41 +2125,8 @@ window.openWitnessFromManager = function(docId, witId) {
   }
 };
 
-window.buildSourceLibrarySettingsSectionHtml = function() {
-  const info = sourceViewerState.libraryInfo || {};
-  const rootPath = info.rootPath || "Attachments";
-  const mSt = sourceViewerState.metomStatus || {};
-  const pqSt = (mSt && mSt.parseq) || {};
-  const savedPairs = Number(pqSt.savedCorrectionCount) || 0;
+function buildCustomV3SettingsRowHtml(pqSt) {
   return `
-    <div class="settings-section-title">Attachments &amp; Offline Manuscript AI</div>
-    <div class="settings-card-group">
-      <div class="settings-card-row" style="gap:12px;">
-        <div style="min-width:0;flex:1;">
-          <strong>Attachments Folder in Finder</strong>
-          <div class="settings-card-sub" style="font-family:ui-monospace,SFMono-Regular,monospace;word-break:break-all;margin-top:2px;">${escapeHtml(rootPath)}</div>
-          <div class="settings-card-sub">Attached PDFs and image sets are organized under <code>&lt;Folder&gt;/&lt;Text Title&gt;/</code> without bloating <code>workbench_state.json</code>.</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm active" onclick="revealLibrarySourcesRootInFinder()">Show in Finder</button>
-          <button type="button" class="btn btn-sm" onclick="chooseCustomSourceLibraryRoot()">Change Folder…</button>
-          ${info.isCustomRoot ? `<button type="button" class="btn btn-sm" onclick="resetDefaultSourceLibraryRoot()">Reset Default</button>` : ""}
-        </div>
-      </div>
-      <div class="settings-card-row" style="gap:12px;">
-        <div style="min-width:0;flex:1;">
-          <strong>Default 🔍 Inspect Crop Model</strong>
-          <div class="settings-card-sub">Choose which offline model runs when you drag a box in the Attachments Viewer (you can also switch models live inside the Inspect banner or result popover).</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-          <select class="sv-wit-select" style="min-width:170px;" onchange="setSourceInspectEngine(this.value, false)">
-            <option value="v3" ${sourceViewerState.inspectEngine === "v3" ? "selected" : ""}>Fine-Tuned v3 (Custom)</option>
-            <option value="ndl_base" ${sourceViewerState.inspectEngine === "ndl_base" ? "selected" : ""}>Original NDL Lite</option>
-            <option value="metom" ${sourceViewerState.inspectEngine === "metom" ? "selected" : ""}>SakanaAI/Metom</option>
-          </select>
-          <button type="button" class="btn btn-sm" onclick="revealTrainingCorrectionsInFinder()">Pairs Folder (${savedPairs})</button>
-        </div>
-      </div>
       <div class="settings-card-row" style="gap:12px;">
         <div style="min-width:0;flex:1;">
           <strong>1. Fine-Tuned v3 PARSeq Model (<code>koten-parseq-custom-v3.onnx</code>)</strong>
@@ -2166,6 +2139,77 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
           ${pqSt.kotenAppAvailable ? `<button type="button" class="btn btn-sm" onclick="launchKotenCropOCRApp()" title="Launch standalone system-wide KotenCropOCR.app">Open KotenCropOCR.app ↗</button>` : ""}
         </div>
       </div>
+`;
+}
+
+window.buildSourceLibrarySettingsSectionHtml = function() {
+  const info = sourceViewerState.libraryInfo || {};
+  const rootPath = info.rootPath || "Attachments";
+  const mSt = sourceViewerState.metomStatus || {};
+  const pqSt = (mSt && mSt.parseq) || {};
+  const savedPairs = Number(pqSt.savedCorrectionCount) || 0;
+  const vs = window.CJWVault ? window.CJWVault.status() : null;
+  const inVault = Boolean(vs && vs.mode === "vault");
+  const vaultCard = vs ? `
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>Library Vault</strong>
+          ${inVault ? `
+          <div class="settings-card-sub"><strong style="color:var(--ink);">📁 Vault “${escapeHtml(vs.name)}”</strong></div>
+          <div class="settings-card-sub" style="font-family:ui-monospace,SFMono-Regular,monospace;word-break:break-all;">${escapeHtml(vs.path || "")}</div>
+          <div class="settings-card-sub">Your whole library lives in this folder: one sub-folder per Library and Folder, one <code>text.md</code> per text (readable Markdown with the full data embedded), attachments beside each text. Edits are saved there as you work; changes made in Finder or by sync tools are picked up when you come back to the app (or click ↻). Deleted texts go to <code>.workbench/trash</code>. The web app (Chrome/Edge) can open the same vault.</div>
+          ` : `
+          <div class="settings-card-sub"><strong style="color:var(--ink);">Not using a vault</strong> — the library is stored in the app's data folder (<code>workbench_state.json</code>).</div>
+          <div class="settings-card-sub">Like an Obsidian vault: keep the whole library — texts, notes and attachments — as ordinary files in a folder you choose (e.g. in iCloud Drive or Dropbox). Choose an empty folder to create a vault from your current library, or an existing vault to open it.</div>
+          `}
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+          ${inVault ? `
+            <button type="button" class="btn btn-sm active" onclick="revealLibraryVaultInFinder()">Show in Finder</button>
+            <button type="button" class="btn btn-sm" onclick="rescanVaultNow()">↻ Rescan</button>
+            <button type="button" class="btn btn-sm" onclick="openOrCreateLibraryVault()">Switch Vault…</button>
+            <button type="button" class="btn btn-sm" onclick="stopUsingLibraryVault()">Stop Using Vault…</button>
+          ` : `<button type="button" class="btn btn-sm active" onclick="openOrCreateLibraryVault()">Open or Create Vault…</button>`}
+        </div>
+      </div>` : "";
+  return `
+    <div class="settings-section-title">Library Vault, Attachments &amp; Offline Manuscript AI</div>
+    <div class="settings-card-group">
+      ${vaultCard}
+      ${inVault ? `
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>Attachments</strong>
+          <div class="settings-card-sub">Inside the vault, in each text's folder. Drop PDFs or folders of page images there in Finder and use <em>Manage Attachments → Scan Folder</em>.</div>
+        </div>
+      </div>` : `
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>Attachments Folder in Finder</strong>
+          <div class="settings-card-sub" style="font-family:ui-monospace,SFMono-Regular,monospace;word-break:break-all;margin-top:2px;">${escapeHtml(rootPath)}</div>
+          <div class="settings-card-sub">Attached PDFs and image sets are organized under <code>&lt;Folder&gt;/&lt;Text Title&gt;/</code> without bloating <code>workbench_state.json</code>.</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm active" onclick="revealLibrarySourcesRootInFinder()">Show in Finder</button>
+          <button type="button" class="btn btn-sm" onclick="chooseCustomSourceLibraryRoot()">Change Folder…</button>
+          ${info.isCustomRoot ? `<button type="button" class="btn btn-sm" onclick="resetDefaultSourceLibraryRoot()">Reset Default</button>` : ""}
+        </div>
+      </div>`}
+      <div class="settings-card-row" style="gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <strong>Default 🔍 Inspect Crop Model</strong>
+          <div class="settings-card-sub">Choose which offline model runs when you drag a box in the Attachments Viewer (you can also switch models live inside the Inspect banner or result popover).</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+          <select class="sv-wit-select" style="min-width:170px;" onchange="setSourceInspectEngine(this.value, false)">
+            ${isCustomV3InspectModelAvailable() ? `<option value="v3" ${sourceViewerState.inspectEngine === "v3" ? "selected" : ""}>Fine-Tuned v3 (Custom)</option>` : ""}
+            <option value="ndl_base" ${sourceViewerState.inspectEngine === "ndl_base" ? "selected" : ""}>Original NDL Lite</option>
+            <option value="metom" ${sourceViewerState.inspectEngine === "metom" ? "selected" : ""}>SakanaAI/Metom</option>
+          </select>
+          <button type="button" class="btn btn-sm" onclick="revealTrainingCorrectionsInFinder()">Pairs Folder (${savedPairs})</button>
+        </div>
+      </div>
+      ${pqSt.v3Available ? buildCustomV3SettingsRowHtml(pqSt) : ""}
       <div class="settings-card-row" style="gap:12px;">
         <div style="min-width:0;flex:1;">
           <strong>2. Original NDL古典籍OCR-Lite PARSeq Model</strong>
@@ -2190,6 +2234,48 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
       </div>
     </div>
   `;
+};
+
+// ---- Library vault actions (Settings) -------------------------------------------
+async function afterLibraryVaultChanged() {
+  try {
+    const info = await nativeBridge.invoke("sourceGetLibraryInfo");
+    if (info) sourceViewerState.libraryInfo = info;
+  } catch (_) {}
+  if (typeof renderSettingsModalBody === "function" && document.getElementById("settingsModal")?.classList.contains("open")) renderSettingsModalBody();
+  if (typeof renderSidebar === "function") renderSidebar();
+  if (sourceViewerState.open) renderSourceViewerPane();
+}
+
+window.openOrCreateLibraryVault = async function() {
+  if (!window.CJWVault) return;
+  try {
+    const res = await window.CJWVault.openOrCreateVault();
+    if (!res || !res.changed) return;
+    await afterLibraryVaultChanged();
+    const vs = window.CJWVault.status();
+    alert(res.created
+      ? `Created the vault “${vs.name}” with ${res.texts} text(s)${res.attachmentsCopied ? ` and ${res.attachmentsCopied} attachment(s)` : ""}.${res.attachmentsMissing ? `\n\n${res.attachmentsMissing} attachment(s) could not be copied (their files weren't found) and will need to be re-attached.` : ""}\n\nFrom now on the app opens this vault.`
+      : `Opened the vault “${vs.name}” (${res.texts} text(s)).`);
+  } catch (err) {
+    alert("Could not open or create the vault: " + ((err && err.message) || err));
+  }
+};
+
+window.stopUsingLibraryVault = async function() {
+  if (!window.CJWVault) return;
+  const vs = window.CJWVault.status();
+  if (!confirm(`Stop using the vault “${vs.name}”?\n\nThe library stays in the app exactly as it is now (workbench_state.json), and attachments keep being read from the vault folder. Nothing in the folder is deleted; you can open the vault again any time.`)) return;
+  try {
+    await window.CJWVault.leaveVault();
+    await afterLibraryVaultChanged();
+  } catch (err) {
+    alert("Could not leave the vault: " + ((err && err.message) || err));
+  }
+};
+
+window.revealLibraryVaultInFinder = async function() {
+  if (window.CJWVault && window.CJWVault.revealVault) await window.CJWVault.revealVault();
 };
 
 window.chooseCustomSourceLibraryRoot = async function() {

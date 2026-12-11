@@ -17,11 +17,26 @@ const nativeBridge = {
     if (!this.isAvailable) return Promise.resolve(null);
     return window.webkit.messageHandlers.workbench.postMessage({ action, ...params });
   },
-  loadBootData() {
-    return this.invoke("loadBootData");
+  async loadBootData() {
+    const payload = await this.invoke("loadBootData");
+    // Library vault (folder on disk) takes precedence when one is open; the app's own state file is the cache
+    if (window.CJWVault) {
+      let vaultBoot = null;
+      try {
+        vaultBoot = await window.CJWVault.bootLoad(payload && payload.stateJson);
+      } catch (err) {
+        console.warn("Vault boot failed:", err);
+      }
+      if (vaultBoot) {
+        return Object.assign({}, payload || {}, { stateJson: vaultBoot.stateJson, stateFileExists: Boolean(vaultBoot.stateJson) });
+      }
+    }
+    return payload;
   },
-  saveState(json) {
-    return this.invoke("saveState", { json });
+  async saveState(json) {
+    const res = await this.invoke("saveState", { json });
+    if (window.CJWVault) window.CJWVault.onStateSaved();
+    return res;
   },
   savePrefs(json) {
     return this.invoke("savePrefs", { json });
@@ -227,6 +242,7 @@ function normalizeDocSchema(rawDoc) {
     folder,
     collection: folder || rawDoc.collection || "",
     title: rawDoc.title || safeDocId,
+    libraryId: typeof rawDoc.libraryId === "string" ? rawDoc.libraryId : "",
     author: rawDoc.author || "",
     primaryStyle,
     hasKakikudashi,
@@ -244,7 +260,8 @@ function buildDefaultState() {
   return {
     corpus: buildInitialCorpus().map(normalizeDocSchema),
     kunSelections: {},
-    folders: ["日本霊異記", "三宝絵"]
+    folders: ["日本霊異記", "三宝絵"],
+    libraries: [{ id: "lib_main", name: "My Library", folders: ["日本霊異記", "三宝絵"] }]
   };
 }
 
@@ -336,7 +353,8 @@ function parseStateJsonOrDefault(rawJson) {
       return {
         corpus: parsed.corpus.map(normalizeDocSchema),
         kunSelections: parsed.kunSelections || {},
-        folders: Array.isArray(parsed.folders) ? parsed.folders.map(normalizeFolderPath).filter(Boolean) : []
+        folders: Array.isArray(parsed.folders) ? parsed.folders.map(normalizeFolderPath).filter(Boolean) : [],
+        ...(Array.isArray(parsed.libraries) ? { libraries: parsed.libraries } : {})
       };
     }
   } catch (e) {}
@@ -359,6 +377,9 @@ function setUnsavedErrorBanner(errMsg) {
 }
 
 function persistStateNow() {
+  // Editor in its own window: hand the edited text to the main window, which saves it
+  if (IS_CW_POPOUT) { cwPopoutSendDocToMain(); return; }
+  if (cwPoppedOut && !cwPopoutApplying) cwPopoutPushDocIfChanged();
   const json = JSON.stringify(state);
   if (nativeBridge.isAvailable) {
     nativeBridge.saveState(json)
@@ -401,8 +422,69 @@ const panelSizes = {
   cwBottomHeight: null,
   cwLeftWidth: null,
   dictQuickWidth: null,
-  dictQuickHeight: null
+  dictQuickHeight: null,
+  // Companion window boxes (drag a box's bottom-right corner; remembered)
+  cwFloatWidth: null,
+  cwFloatHeight: null,
+  enMapperHeight: null,
+  kkMapperHeight: null,
+  enFullParaHeight: null,
+  kkFullParaHeight: null,
+  enSentenceHeight: null,
+  kkSentenceHeight: null,
+  primSentenceHeight: null
 };
+
+const CW_BOX_SIZE_KEYS = ["enMapperHeight", "kkMapperHeight", "enFullParaHeight", "kkFullParaHeight", "enSentenceHeight", "kkSentenceHeight", "primSentenceHeight"];
+const CW_MAPPER_DEFAULT_HEIGHT = 220;
+
+// style="height:…" for a resizable companion box (saved height, else the given default, else none)
+function cwBoxHeightStyle(key, fallbackPx) {
+  const h = panelSizes[key] || fallbackPx;
+  return h ? ` style="height:${h}px"` : "";
+}
+
+let cwBoxResizeObserver = null;
+// Remembers heights the user drags companion boxes to (elements with data-size-key)
+function observeCompanionBoxSizes(root) {
+  if (typeof ResizeObserver === "undefined") return;
+  if (!cwBoxResizeObserver) {
+    cwBoxResizeObserver = new ResizeObserver(entries => {
+      entries.forEach(entry => {
+        const el = entry.target;
+        const key = el.dataset.sizeKey;
+        if (!key || !el.isConnected) return;
+        const h = Math.round(el.offsetHeight);
+        if (h < 40) return;
+        if (el.dataset.sizeReady !== "1") { el.dataset.sizeReady = "1"; return; }
+        if (panelSizes[key] !== h) {
+          panelSizes[key] = h;
+          saveUiPreferences();
+        }
+      });
+    });
+  }
+  cwBoxResizeObserver.disconnect();
+  (root || document).querySelectorAll("[data-size-key]").forEach(el => cwBoxResizeObserver.observe(el));
+}
+
+// "⤢ Fit": grow the paragraph mapping box to show the whole paragraph; click again to shrink back
+function fitSpanMapperHeight(layerKind) {
+  const isKk = layerKind === "kakikudashi";
+  const el = document.getElementById(isKk ? "kkMapperBox" : "enMapperBox");
+  if (!el) return;
+  const key = isKk ? "kkMapperHeight" : "enMapperHeight";
+  const cur = el.offsetHeight;
+  el.style.height = "auto";
+  const natural = el.scrollHeight + 2;
+  const cap = Math.max(CW_MAPPER_DEFAULT_HEIGHT, Math.round(window.innerHeight * 0.75));
+  let target = Math.min(natural, cap);
+  if (Math.abs(cur - target) <= 6) target = Math.min(CW_MAPPER_DEFAULT_HEIGHT, natural);
+  target = Math.max(72, target);
+  el.style.height = target + "px";
+  panelSizes[key] = target;
+  saveUiPreferences();
+}
 
 function applyPanelSizes() {
   const root = document.documentElement.style;
@@ -418,6 +500,7 @@ function applyPanelSizes() {
   else root.removeProperty("--cw-bottom-height");
   if (panelSizes.cwLeftWidth) root.setProperty("--cw-left-width", panelSizes.cwLeftWidth + "px");
   else root.removeProperty("--cw-left-width");
+  if (typeof windowMode !== "undefined" && windowMode === "float") applyCompanionFloatSize();
 }
 
 function syncNotesResizerVisibility() {
@@ -453,7 +536,12 @@ function resetPanelLayoutSizes() {
   panelSizes.cwLeftWidth = null;
   panelSizes.dictQuickWidth = null;
   panelSizes.dictQuickHeight = null;
+  CW_BOX_SIZE_KEYS.forEach(k => { panelSizes[k] = null; });
+  panelSizes.cwFloatWidth = null;
+  panelSizes.cwFloatHeight = null;
   applyPanelSizes();
+  if (windowMode === "float") setWindowMode("float", true);
+  if (typeof renderCompanionWindow === "function") renderCompanionWindow();
   saveUiPreferences();
   if (document.getElementById("settingsModal") && document.getElementById("settingsModal").classList.contains("open")) {
     renderSettingsModalBody();
@@ -481,6 +569,9 @@ function saveUiPreferences() {
       sidebarCollapsed: Boolean(sidebarEl && sidebarEl.classList.contains("collapsed")),
       notesCollapsed: Boolean(notesEl && notesEl.classList.contains("collapsed")),
       panelSizes,
+      cwHiddenLayersByDoc,
+      cwLayerWeights,
+      ...exportLibraryTreePrefs(),
       ...(typeof exportSourceViewerPrefs === "function" ? exportSourceViewerPrefs() : {})
     };
     const json = JSON.stringify(prefs);
@@ -534,7 +625,7 @@ function applySavedPreferences(rawPrefsJson) {
       const btn = document.getElementById("enProductToggleBtn");
       if (btn) btn.classList.toggle("active", showEnglishProductPane);
     }
-    if (p.windowMode === "float" || p.windowMode === "bottom" || p.windowMode === "left") {
+    if (p.windowMode === "float" || p.windowMode === "bottom" || p.windowMode === "left" || p.windowMode === "window") {
       setWindowMode(p.windowMode, true);
     }
     if (p.sidebarCollapsed) {
@@ -556,8 +647,15 @@ function applySavedPreferences(rawPrefsJson) {
       if (typeof p.panelSizes.cwLeftWidth === "number") panelSizes.cwLeftWidth = Math.min(900, Math.max(300, p.panelSizes.cwLeftWidth));
       if (typeof p.panelSizes.dictQuickWidth === "number") panelSizes.dictQuickWidth = Math.min(1400, Math.max(340, p.panelSizes.dictQuickWidth));
       if (typeof p.panelSizes.dictQuickHeight === "number") panelSizes.dictQuickHeight = Math.min(1100, Math.max(260, p.panelSizes.dictQuickHeight));
+      if (typeof p.panelSizes.cwFloatWidth === "number") panelSizes.cwFloatWidth = Math.min(4000, Math.max(360, Math.round(p.panelSizes.cwFloatWidth)));
+      if (typeof p.panelSizes.cwFloatHeight === "number") panelSizes.cwFloatHeight = Math.min(4000, Math.max(200, Math.round(p.panelSizes.cwFloatHeight)));
+      CW_BOX_SIZE_KEYS.forEach(k => {
+        if (typeof p.panelSizes[k] === "number") panelSizes[k] = Math.min(1600, Math.max(48, Math.round(p.panelSizes[k])));
+      });
       applyPanelSizes();
     }
+    loadLibraryTreePrefs(p);
+    loadCwLayerPrefs(p);
     if (typeof loadSourceViewerPrefs === "function") {
       loadSourceViewerPrefs(p);
     }
@@ -680,8 +778,10 @@ function stripKuntenMarks(str) {
     .replace(/_[ァ-ヶーぁ-ん]+/g, "");
 }
 
+// Furigana: 漢字（よみ）, or ｜base（よみ） / |base（よみ） to mark exactly where the reading starts
+// (the ｜ marker itself is never shown)
 function parseFurigana(str) {
-  return str.replace(/([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+)(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g, (_, base, r1, r2) => `<ruby>${base}<rt>${r1 || r2}</rt></ruby>`);
+  return str.replace(/(?:[｜|]([^｜|（）()<>《》\r\n]+)|([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+))(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g, (_, markedBase, kanjiBase, r1, r2) => `<ruby>${markedBase || kanjiBase}<rt>${r1 || r2}</rt></ruby>`);
 }
 
 function parseKunten(html) {
@@ -1065,41 +1165,231 @@ function toggleDocKakikudashiLayer() {
 }
 
 // ============================================================================
-// 5. LAYERED LIBRARY SIDEBAR & DRAG-AND-DROP TREE
+// 5. LIBRARIES → FOLDERS → TEXTS → ATTACHMENTS TREE (SIDEBAR) & DRAG-AND-DROP
+// ----------------------------------------------------------------------------
+// Data model (backward compatible):
+//   state.libraries = [{ id, name, folders: ["path", "path/sub", ...] }]
+//   doc.libraryId   -> library the text belongs to (missing = context/default library)
+//   doc.folder      -> folder path *within* its library (unchanged; "" = library root)
+//   state.folders   -> kept as the union of all libraries' folders so older
+//                      builds and the Mac app still see every folder.
+// Every level (library, folder, text → attachments) can be expanded/collapsed.
 // ============================================================================
 
-const collapsedLibraryFolders = new Set();
+const DEFAULT_LIBRARY_ID = "lib_main";
+const collapsedLibraries = new Set();          // library ids
+const collapsedLibraryFolders = new Set();     // `${libId}::${folderPath}`
+let libraryContextId = "";                     // library used for texts/folders created without an explicit library
 let folderModalState = null;
 
-function getAllLibraryFolderPaths() {
+function libFolderKey(libId, path) {
+  return `${libId}::${path}`;
+}
+
+function getLibraries() {
+  return Array.isArray(state.libraries) ? state.libraries : [];
+}
+
+function getLibraryById(libId) {
+  return getLibraries().find(l => l.id === libId) || null;
+}
+
+function getDocLibraryId(doc) {
+  const libs = getLibraries();
+  if (doc && libs.some(l => l.id === doc.libraryId)) return doc.libraryId;
+  return libs[0] ? libs[0].id : DEFAULT_LIBRARY_ID;
+}
+
+function getContextLibraryId() {
+  const libs = getLibraries();
+  if (libs.some(l => l.id === libraryContextId)) return libraryContextId;
+  const active = typeof getActiveDoc === "function" ? getActiveDoc() : null;
+  if (active && libs.some(l => l.id === active.libraryId)) return active.libraryId;
+  return libs[0] ? libs[0].id : DEFAULT_LIBRARY_ID;
+}
+
+function newLibraryId() {
+  let id = "lib_" + Date.now().toString(36);
+  while (getLibraries().some(l => l.id === id)) id = "lib_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  return id;
+}
+
+function syncFolderMirror() {
+  const union = [];
+  getLibraries().forEach(l => (l.folders || []).forEach(f => { if (!union.includes(f)) union.push(f); }));
+  state.folders = union;
+}
+
+// Normalizes/migrates the library schema. Returns true if anything changed (caller saves).
+function ensureLibrariesSchema() {
+  if (!state || typeof state !== "object") return false;
+  const before = JSON.stringify([state.libraries || null, state.folders || null]);
+  let docsChanged = false;
+
+  if (!Array.isArray(state.libraries) || state.libraries.length === 0) {
+    state.libraries = [{
+      id: DEFAULT_LIBRARY_ID,
+      name: "My Library",
+      folders: (state.folders || []).map(normalizeFolderPath).filter(Boolean)
+    }];
+  }
+  const seen = new Set();
+  state.libraries = state.libraries.filter(l => l && typeof l === "object").map((l, i) => {
+    let id = String(l.id || "").trim() || `lib_${i + 1}`;
+    while (seen.has(id)) id += "_";
+    seen.add(id);
+    const folders = [];
+    (Array.isArray(l.folders) ? l.folders : []).forEach(f => {
+      const n = normalizeFolderPath(f);
+      if (n && !folders.includes(n)) folders.push(n);
+    });
+    return { id, name: String(l.name || "").trim() || "Untitled Library", folders };
+  });
+  if (!state.libraries.length) state.libraries = [{ id: DEFAULT_LIBRARY_ID, name: "My Library", folders: [] }];
+
+  const ids = new Set(state.libraries.map(l => l.id));
+  const ctx = getContextLibraryId();
+  (state.corpus || []).forEach(d => {
+    if (!ids.has(d.libraryId)) {
+      d.libraryId = ctx;
+      docsChanged = true;
+    }
+  });
+
+  // Folders added to state.folders by other code paths (imports, AI tools) join the context library
+  const known = new Set();
+  state.libraries.forEach(l => l.folders.forEach(f => known.add(f)));
+  (state.folders || []).forEach(f => {
+    const n = normalizeFolderPath(f);
+    if (n && !known.has(n)) {
+      const lib = getLibraryById(ctx) || state.libraries[0];
+      lib.folders.push(n);
+      known.add(n);
+    }
+  });
+  syncFolderMirror();
+  return docsChanged || before !== JSON.stringify([state.libraries, state.folders]);
+}
+
+function getLibraryFolderPaths(libId) {
   const set = new Set();
   const addWithAncestors = (raw) => {
     const norm = normalizeFolderPath(raw);
     if (!norm) return;
     const parts = norm.split("/");
-    for (let i = 1; i <= parts.length; i++) {
-      set.add(parts.slice(0, i).join("/"));
-    }
+    for (let i = 1; i <= parts.length; i++) set.add(parts.slice(0, i).join("/"));
   };
-  (state.folders || []).forEach(addWithAncestors);
-  (state.corpus || []).forEach(d => addWithAncestors(d.folder));
+  const lib = getLibraryById(libId);
+  if (lib) lib.folders.forEach(addWithAncestors);
+  (state.corpus || []).forEach(d => { if (getDocLibraryId(d) === libId) addWithAncestors(d.folder); });
   return Array.from(set).sort((a, b) => a.localeCompare(b, "ja"));
 }
 
-function ensureLibraryFolderRecorded(folderPath) {
+// Union across all libraries (used by AI tools & folder pickers that are library-agnostic)
+function getAllLibraryFolderPaths() {
+  const set = new Set();
+  getLibraries().forEach(l => getLibraryFolderPaths(l.id).forEach(p => set.add(p)));
+  if (!getLibraries().length) {
+    (state.folders || []).forEach(f => { const n = normalizeFolderPath(f); if (n) set.add(n); });
+    (state.corpus || []).forEach(d => { const n = normalizeFolderPath(d.folder); if (n) set.add(n); });
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "ja"));
+}
+
+// libId omitted: no-op if any library already has the folder, else adds it to the context library
+function ensureLibraryFolderRecorded(folderPath, libId) {
   const norm = normalizeFolderPath(folderPath);
   if (!norm) return;
-  state.folders = Array.isArray(state.folders) ? state.folders : [];
-  if (!state.folders.includes(norm)) {
-    state.folders.push(norm);
+  if (!Array.isArray(state.libraries) || !state.libraries.length) ensureLibrariesSchema();
+  let lib = libId ? getLibraryById(libId) : null;
+  if (!lib) {
+    if (getLibraries().some(l => l.folders.includes(norm))) return;
+    lib = getLibraryById(getContextLibraryId()) || getLibraries()[0];
+  }
+  if (!lib.folders.includes(norm)) {
+    lib.folders.push(norm);
+    syncFolderMirror();
     saveState();
   }
 }
 
-function toggleLibraryFolder(folderPath) {
-  if (collapsedLibraryFolders.has(folderPath)) collapsedLibraryFolders.delete(folderPath);
-  else collapsedLibraryFolders.add(folderPath);
+function expandLibraryPathTo(libId, folderPath) {
+  collapsedLibraries.delete(libId);
+  const norm = normalizeFolderPath(folderPath || "");
+  if (!norm) return;
+  const parts = norm.split("/");
+  for (let i = 1; i <= parts.length; i++) collapsedLibraryFolders.delete(libFolderKey(libId, parts.slice(0, i).join("/")));
+}
+
+function expandLibraryTreeToDoc(doc) {
+  if (!doc) return;
+  expandLibraryPathTo(getDocLibraryId(doc), doc.folder || "");
+}
+
+function toggleLibraryNode(libId) {
+  if (collapsedLibraries.has(libId)) collapsedLibraries.delete(libId);
+  else collapsedLibraries.add(libId);
+  saveUiPreferences();
   renderSidebar();
+}
+
+function toggleLibraryFolder(folderPath, libId) {
+  const key = libFolderKey(libId || getContextLibraryId(), folderPath);
+  if (collapsedLibraryFolders.has(key)) collapsedLibraryFolders.delete(key);
+  else collapsedLibraryFolders.add(key);
+  saveUiPreferences();
+  renderSidebar();
+}
+
+function exportLibraryTreePrefs() {
+  return {
+    libCollapsedLibraries: Array.from(collapsedLibraries),
+    libCollapsedFolders: Array.from(collapsedLibraryFolders)
+  };
+}
+
+function loadLibraryTreePrefs(p) {
+  if (!p || typeof p !== "object") return;
+  if (Array.isArray(p.libCollapsedLibraries)) {
+    collapsedLibraries.clear();
+    p.libCollapsedLibraries.forEach(id => collapsedLibraries.add(String(id)));
+  }
+  if (Array.isArray(p.libCollapsedFolders)) {
+    collapsedLibraryFolders.clear();
+    p.libCollapsedFolders.forEach(k => collapsedLibraryFolders.add(String(k)));
+  }
+}
+
+// ---- Icons -----------------------------------------------------------------
+const LT_ICONS = {
+  chevron: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75L10.25 8L6 12.25"/></svg>`,
+  library: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.75" width="3" height="10.5" rx="0.8"/><rect x="6.25" y="2.75" width="3" height="10.5" rx="0.8"/><path d="M10.6 3.55L12.95 2.95L15.05 12.55L12.7 13.15Z"/><line x1="2" y1="5.5" x2="5" y2="5.5"/><line x1="6.25" y1="5.5" x2="9.25" y2="5.5"/></svg>`,
+  folder: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.8C13.46 4.6 14 5.14 14 5.8V11.8C14 12.46 13.46 13 12.8 13H3.2C2.54 13 2 12.46 2 11.8V4.2Z"/></svg>`,
+  folderOpen: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.8V4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.2C12.86 4.6 13.4 5.14 13.4 5.8V6.7"/><path d="M2.05 12.4L3.55 7.55C3.7 7.05 4.15 6.7 4.68 6.7H14.1C14.6 6.7 14.96 7.18 14.82 7.66L13.42 12.15C13.27 12.65 12.8 13 12.28 13H2.6C2.25 13 2 12.7 2.05 12.4Z"/></svg>`,
+  text: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.25H9.6L12.5 5.15V12.75C12.5 13.3 12.05 13.75 11.5 13.75H4C3.45 13.75 3 13.3 3 12.75V3.25C3 2.7 3.45 2.25 4 2.25Z"/><path d="M9.5 2.25V5.25H12.5"/><line x1="5.25" y1="8" x2="10.25" y2="8"/><line x1="5.25" y1="10.4" x2="8.75" y2="10.4"/></svg>`,
+  pdf: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.25H9.6L12.5 5.15V12.75C12.5 13.3 12.05 13.75 11.5 13.75H4C3.45 13.75 3 13.3 3 12.75V3.25C3 2.7 3.45 2.25 4 2.25Z"/><path d="M9.5 2.25V5.25H12.5"/><path d="M5.3 11.2V8.2H6.25C6.8 8.2 7.15 8.55 7.15 9.05C7.15 9.55 6.8 9.9 6.25 9.9H5.3"/></svg>`,
+  images: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.6"/><circle cx="5.9" cy="6.4" r="1.15"/><path d="M2.4 11.6L5.9 8.6L8.7 11L10.6 9.3L13.6 11.9"/></svg>`,
+  plus: `<svg viewBox="0 0 16 16" aria-hidden="true"><line x1="8" y1="3.5" x2="8" y2="12.5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>`,
+  refresh: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8A5 5 0 1 1 11.5 4.4"/><path d="M11.8 1.9V4.7H9"/></svg>`,
+  more: `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.75" cy="8" r="1.05"/><circle cx="8" cy="8" r="1.05"/><circle cx="12.25" cy="8" r="1.05"/></svg>`,
+  clip: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 5.2L6.4 10.4C5.6 11.2 4.3 11.2 3.5 10.4C2.7 9.6 2.7 8.3 3.5 7.5L9.1 1.9C10.3 0.7 12.2 0.7 13.4 1.9C14.6 3.1 14.6 5 13.4 6.2L7.7 11.9C6.1 13.5 3.5 13.5 1.9 11.9"/></svg>`
+};
+
+function ltJs(s) {
+  return escapeHtml(String(s == null ? "" : s)).replace(/'/g, "\\'");
+}
+
+function ltCaretHtml(state, toggleJs) {
+  if (state === "none") return `<span class="lt-caret is-leaf" aria-hidden="true"></span>`;
+  return `<span class="lt-caret ${state === "open" ? "is-open" : ""}" onclick="event.stopPropagation(); ${toggleJs}" role="button" aria-label="${state === "open" ? "Collapse" : "Expand"}">${LT_ICONS.chevron}</span>`;
+}
+
+function ltMoreBtnHtml(menuArgsJs, title) {
+  return `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); openLibraryTreeMenu(event, ${menuArgsJs})" title="${escapeHtml(title || "More actions")}">${LT_ICONS.more}</button>`;
+}
+
+function sortDocsForTree(docs) {
+  return docs.slice().sort((a, b) => ((a.orderIndex || 99) - (b.orderIndex || 99)) || (a.title || "").localeCompare(b.title || "", "ja"));
 }
 
 function countTreeNodeDocs(node) {
@@ -1108,65 +1398,122 @@ function countTreeNodeDocs(node) {
   return total;
 }
 
-function renderLibraryDocItem(doc) {
-  const active = doc.id === activeDocId ? "active" : "";
+// ---- Rows --------------------------------------------------------------------
+function renderLibraryDocItem(doc, depth, libId) {
+  const d = depth || 0;
+  const active = doc.id === activeDocId ? "is-active" : "";
   const shortTitle = (doc.title || doc.id).split("—")[0].trim();
-  const jsId = escapeHtml(doc.id).replace(/'/g, "\\'");
+  const jsId = ltJs(doc.id);
   const libHits = (typeof searchState !== "undefined" && searchState.scope === "library" && searchState.query)
     ? (searchState.libHitCounts.get(doc.id) || 0)
     : 0;
   const hitCls = libHits > 0 ? "lib-search-hit" : "";
   const hitBadge = libHits > 0
-    ? `<span class="lib-search-badge" title="${libHits} search match${libHits === 1 ? '' : 'es'}">${libHits}</span>`
+    ? `<span class="lib-search-badge" title="${libHits} search match${libHits === 1 ? "" : "es"}">${libHits}</span>`
     : "";
-  const srcBadge = typeof buildSidebarDocSourceBadgeHtml === "function" ? buildSidebarDocSourceBadgeHtml(doc) : "";
-  const attachDrawer = typeof buildSidebarDocAttachmentsDrawerHtml === "function" ? buildSidebarDocAttachmentsDrawerHtml(doc) : "";
+  const witCount = Array.isArray(doc.witnesses) ? doc.witnesses.length : 0;
+  const isExpanded = witCount > 0 && typeof sourceViewerState !== "undefined" && sourceViewerState.expandedSidebarDocIds.has(doc.id);
+  const caret = ltCaretHtml(witCount > 0 ? (isExpanded ? "open" : "closed") : "none", `toggleSidebarAttachmentsExpand('${jsId}')`);
+  const tooltip = [doc.title || doc.id, doc.author || "", witCount ? `${witCount} attachment${witCount === 1 ? "" : "s"}` : ""].filter(Boolean).join("\n");
+  const attachRows = isExpanded && typeof buildSidebarAttachmentRowsHtml === "function" ? buildSidebarAttachmentRowsHtml(doc, d + 1) : "";
   return `
-    <div class="lib-doc-entry" data-doc-entry="${escapeHtml(doc.id)}">
-      <div class="corpus-item ${active} ${hitCls}" draggable="${isScribe ? 'true' : 'false'}" data-doc-id="${escapeHtml(doc.id)}" data-doc-folder="${escapeHtml(doc.folder || '')}" onclick="selectDoc('${jsId}')">
-        <div class="corpus-item-top">
-          <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(shortTitle)}</span>
-          ${srcBadge}
-          ${hitBadge}
-          ${isScribe ? `<button type="button" class="lib-icon-btn lib-item-edit" draggable="false" onclick="event.stopPropagation(); openEditDocInfoModal('${jsId}')" title="Edit title, folder, or info">✎</button>` : ""}
-        </div>
-        ${doc.author ? `<div class="corpus-item-sub">${escapeHtml(doc.author)}</div>` : ""}
+    <div class="lt-node lt-node-text" data-doc-entry="${escapeHtml(doc.id)}">
+      <div class="lt-row lt-text ${active} ${hitCls}" style="--depth:${d}" draggable="${isScribe ? "true" : "false"}"
+           data-doc-id="${escapeHtml(doc.id)}" data-doc-folder="${escapeHtml(doc.folder || "")}" data-lt-lib="${escapeHtml(libId)}"
+           onclick="selectDoc('${jsId}')" oncontextmenu="openLibraryTreeMenu(event, 'text', '${jsId}')" title="${escapeHtml(tooltip)}">
+        ${caret}
+        <span class="lt-icon">${LT_ICONS.text}</span>
+        <span class="lt-name">${escapeHtml(shortTitle)}</span>
+        ${hitBadge}
+        ${witCount > 0 && !isExpanded ? `<span class="lt-meta" title="${witCount} attachment${witCount === 1 ? "" : "s"}">${LT_ICONS.clip}${witCount}</span>` : ""}
+        <span class="lt-actions">
+          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); attachFilesToDoc('${jsId}')" title="Attach PDF or image files">${LT_ICONS.clip}</button>` : ""}
+          ${ltMoreBtnHtml(`'text', '${jsId}'`)}
+        </span>
       </div>
-      ${attachDrawer}
+      ${attachRows ? `<div class="lt-children" style="--depth:${d}">${attachRows}</div>` : ""}
     </div>`;
 }
 
-function renderLibraryFolderNode(node) {
-  const isCollapsed = collapsedLibraryFolders.has(node.path);
+function renderLibraryFolderNode(node, depth, libId) {
+  const d = depth || 0;
+  const key = libFolderKey(libId, node.path);
+  const isCollapsed = collapsedLibraryFolders.has(key);
   const totalDocs = countTreeNodeDocs(node);
-  const jsPath = escapeHtml(node.path).replace(/'/g, "\\'");
+  const jsPath = ltJs(node.path);
+  const jsLib = ltJs(libId);
   const childFolders = Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name, "ja"));
-  const sortedDocs = node.docs.slice().sort((a, b) => ((a.orderIndex || 99) - (b.orderIndex || 99)) || (a.title || "").localeCompare(b.title || "", "ja"));
-
-  const childrenHtml = `<div class="lib-folder-children" data-drop-folder="${escapeHtml(node.path)}">`
-    + childFolders.map(renderLibraryFolderNode).join("")
-    + sortedDocs.map(renderLibraryDocItem).join("")
-    + (totalDocs === 0 && childFolders.length === 0
-        ? `<div style="font-size:11px;color:var(--ink-faint);padding:4px 8px;">Empty folder — drop texts here</div>`
-        : "")
-    + `</div>`;
-
+  const sortedDocs = sortDocsForTree(node.docs);
+  const childrenHtml = isCollapsed ? "" : `
+      <div class="lt-children" style="--depth:${d}">
+        ${childFolders.map(ch => renderLibraryFolderNode(ch, d + 1, libId)).join("")}
+        ${sortedDocs.map(doc => renderLibraryDocItem(doc, d + 1, libId)).join("")}
+        ${totalDocs === 0 && childFolders.length === 0 ? `<div class="lt-empty" style="--depth:${d + 1}">Empty folder — drop texts here</div>` : ""}
+      </div>`;
   return `
-    <div class="lib-folder-group ${isCollapsed ? 'is-collapsed' : ''}" data-folder-group="${escapeHtml(node.path)}">
-      <div class="lib-folder-row" draggable="${isScribe ? 'true' : 'false'}" data-drag-folder="${escapeHtml(node.path)}" data-drop-folder="${escapeHtml(node.path)}" onclick="toggleLibraryFolder('${jsPath}')">
-        <div class="lib-folder-left">
-          <span class="lib-folder-caret">${isCollapsed ? "▸" : "▾"}</span>
-          <svg class="ui-icon" style="width:13.5px;height:13.5px;opacity:0.65;" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.8C13.46 4.6 14 5.14 14 5.8V11.8C14 12.46 13.46 13 12.8 13H3.2C2.54 13 2 12.46 2 11.8V4.2Z"/></svg>
-          <span class="lib-folder-name" title="${escapeHtml(node.path)}">${escapeHtml(node.name)}</span>
-          <span class="lib-folder-count">${totalDocs}</span>
-        </div>
-        ${isScribe ? `
-          <span class="lib-folder-actions" onclick="event.stopPropagation()">
-            <button type="button" class="lib-icon-btn" draggable="false" onclick="openNewDocModal('${jsPath}')" title="Add new text in ${escapeHtml(node.name)}">＋</button>
-            <button type="button" class="lib-icon-btn" draggable="false" onclick="openFolderModal('rename', '${jsPath}')" title="Rename or move folder">✎</button>
-            <button type="button" class="lib-icon-btn" draggable="false" onclick="removeLibraryFolder('${jsPath}')" title="Remove folder">✕</button>
-          </span>
-        ` : ""}
+    <div class="lt-node lt-node-folder ${isCollapsed ? "is-collapsed" : ""}" data-folder-group="${escapeHtml(node.path)}">
+      <div class="lt-row lt-folder" style="--depth:${d}" draggable="${isScribe ? "true" : "false"}"
+           data-lt-folder="${escapeHtml(node.path)}" data-lt-lib="${escapeHtml(libId)}"
+           onclick="toggleLibraryFolder('${jsPath}', '${jsLib}')" oncontextmenu="openLibraryTreeMenu(event, 'folder', '${jsLib}', '${jsPath}')" title="${escapeHtml(node.path)}">
+        ${ltCaretHtml(isCollapsed ? "closed" : "open", `toggleLibraryFolder('${jsPath}', '${jsLib}')`)}
+        <span class="lt-icon">${isCollapsed ? LT_ICONS.folder : LT_ICONS.folderOpen}</span>
+        <span class="lt-name">${escapeHtml(node.name)}</span>
+        <span class="lt-count">${totalDocs}</span>
+        <span class="lt-actions">
+          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); openNewDocModal('${jsPath}', '${jsLib}')" title="New text in ${escapeHtml(node.name)}">${LT_ICONS.plus}</button>` : ""}
+          ${ltMoreBtnHtml(`'folder', '${jsLib}', '${jsPath}'`)}
+        </span>
+      </div>
+      ${childrenHtml}
+    </div>`;
+}
+
+function buildLibraryTreeRoot(libId) {
+  const root = { path: "", name: "", children: new Map(), docs: [] };
+  const ensureNode = (folderPath) => {
+    const norm = normalizeFolderPath(folderPath);
+    if (!norm) return root;
+    let cur = root;
+    let built = "";
+    for (const seg of norm.split("/")) {
+      built = built ? `${built}/${seg}` : seg;
+      if (!cur.children.has(seg)) cur.children.set(seg, { path: built, name: seg, children: new Map(), docs: [] });
+      cur = cur.children.get(seg);
+    }
+    return cur;
+  };
+  getLibraryFolderPaths(libId).forEach(ensureNode);
+  (state.corpus || []).forEach(doc => {
+    if (getDocLibraryId(doc) === libId) ensureNode(doc.folder).docs.push(doc);
+  });
+  return root;
+}
+
+function renderLibraryNode(lib) {
+  const root = buildLibraryTreeRoot(lib.id);
+  const isCollapsed = collapsedLibraries.has(lib.id);
+  const total = countTreeNodeDocs(root);
+  const jsLib = ltJs(lib.id);
+  const topFolders = Array.from(root.children.values()).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  const rootDocs = sortDocsForTree(root.docs);
+  const childrenHtml = isCollapsed ? "" : `
+      <div class="lt-children is-lib" style="--depth:0">
+        ${topFolders.map(f => renderLibraryFolderNode(f, 1, lib.id)).join("")}
+        ${rootDocs.map(doc => renderLibraryDocItem(doc, 1, lib.id)).join("")}
+        ${topFolders.length === 0 && rootDocs.length === 0 ? `<div class="lt-empty" style="--depth:1">Empty library — add a folder or text, or drag one here</div>` : ""}
+      </div>`;
+  return `
+    <div class="lt-node lt-node-lib ${isCollapsed ? "is-collapsed" : ""}" data-lib-node="${escapeHtml(lib.id)}">
+      <div class="lt-row lt-lib" style="--depth:0" draggable="${isScribe ? "true" : "false"}" data-lt-lib="${escapeHtml(lib.id)}" data-lt-lib-row="1"
+           onclick="toggleLibraryNode('${jsLib}')" oncontextmenu="openLibraryTreeMenu(event, 'library', '${jsLib}')" title="${escapeHtml(lib.name)}">
+        ${ltCaretHtml(isCollapsed ? "closed" : "open", `toggleLibraryNode('${jsLib}')`)}
+        <span class="lt-icon">${LT_ICONS.library}</span>
+        <span class="lt-name">${escapeHtml(lib.name)}</span>
+        <span class="lt-count">${total}</span>
+        <span class="lt-actions">
+          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); openNewDocModal('', '${jsLib}')" title="New text in ${escapeHtml(lib.name)}">${LT_ICONS.plus}</button>` : ""}
+          ${ltMoreBtnHtml(`'library', '${jsLib}'`)}
+        </span>
       </div>
       ${childrenHtml}
     </div>`;
@@ -1176,53 +1523,317 @@ function renderSidebar() {
   const el = document.getElementById("corpusList");
   if (!el) return;
   initLibraryDragAndDrop(el);
-  const root = { path: "", name: "", children: new Map(), docs: [] };
-  const ensureNode = (folderPath) => {
-    const norm = normalizeFolderPath(folderPath);
-    if (!norm) return root;
-    const parts = norm.split("/");
-    let cur = root;
-    let built = "";
-    for (const seg of parts) {
-      built = built ? `${built}/${seg}` : seg;
-      if (!cur.children.has(seg)) {
-        cur.children.set(seg, { path: built, name: seg, children: new Map(), docs: [] });
-      }
-      cur = cur.children.get(seg);
-    }
-    return cur;
-  };
+  if (ensureLibrariesSchema()) saveState();
 
-  getAllLibraryFolderPaths().forEach(ensureNode);
-  (state.corpus || []).forEach(doc => {
-    ensureNode(doc.folder).docs.push(doc);
+  ["sbNewFolderBtn", "sbNewTextBtn", "sbNewLibraryBtn"].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = !isScribe;
   });
 
-  const topFolders = Array.from(root.children.values()).sort((a, b) => a.name.localeCompare(b.name, "ja"));
-  const rootDocs = root.docs.slice().sort((a, b) => ((a.orderIndex || 99) - (b.orderIndex || 99)) || (a.title || "").localeCompare(b.title || "", "ja"));
-
-  const nfBtn = document.getElementById("sbNewFolderBtn");
-  const ntBtn = document.getElementById("sbNewTextBtn");
-  if (nfBtn) nfBtn.disabled = !isScribe;
-  if (ntBtn) ntBtn.disabled = !isScribe;
-
-  let html = `<div class="corpus-group-label" id="libHeaderBar" data-drop-root="1">Library</div>`;
-
-  if (topFolders.length === 0 && rootDocs.length === 0) {
-    html += `<div style="font-size:12px;color:var(--ink-faint);padding:12px 8px;line-height:1.5;">Library is empty. Use <strong>Folder</strong> or <strong>Text</strong> at the bottom of the sidebar to add your first text.</div>`;
-  } else {
-    html += topFolders.map(renderLibraryFolderNode).join("");
-    html += `<div class="lib-root-docs-wrap" id="libRootDocsWrap" data-drop-root="1">${rootDocs.map(renderLibraryDocItem).join("")}</div>`;
-    html += `<div class="lib-root-dropzone" id="libRootDropZone" data-drop-root="1">↩ Drop here to move to Library root</div>`;
-  }
+  const libs = getLibraries();
+  const vaultSt = window.CJWVault ? window.CJWVault.status() : null;
+  let html = `
+    <div class="lt-header" id="libHeaderBar">
+      ${vaultSt && vaultSt.mode === "vault"
+        ? `<span class="lt-vault-label" title="Library vault: ${escapeHtml(vaultSt.name)} (a folder on this computer)">Vault · <strong>${escapeHtml(vaultSt.name)}</strong></span>`
+        : `<span>Libraries</span>`}
+      <span class="lt-header-actions">
+        ${vaultSt && vaultSt.mode === "vault" && vaultSt.loaded ? `<button type="button" class="lt-act is-visible" id="ltVaultRescanBtn" onclick="rescanVaultNow()" title="Rescan the vault folder for changes made outside the app">${LT_ICONS.refresh}</button>` : ""}
+        ${isScribe ? `<button type="button" class="lt-act is-visible" onclick="openLibraryModal('create')" title="New Library">${LT_ICONS.plus}</button>` : ""}
+      </span>
+    </div>
+    ${typeof buildAttachmentFolderNoticeHtml === "function" ? buildAttachmentFolderNoticeHtml(true) : ""}
+    <div class="lt-tree" role="tree">${libs.map(renderLibraryNode).join("")}</div>`;
   el.innerHTML = html;
 }
 
+// ---- Context menu ------------------------------------------------------------
+function closeLibraryTreeMenu() {
+  const m = document.getElementById("ltContextMenu");
+  if (m) m.remove();
+  document.removeEventListener("mousedown", onLibraryTreeMenuOutside, true);
+}
+
+function onLibraryTreeMenuOutside(ev) {
+  const m = document.getElementById("ltContextMenu");
+  if (m && !m.contains(ev.target)) closeLibraryTreeMenu();
+}
+
+function buildLibraryTreeMenuItems(kind, a, b) {
+  const items = [];
+  const sep = () => items.push({ sep: true });
+  if (kind === "library") {
+    const lib = getLibraryById(a);
+    if (!lib) return items;
+    const idx = getLibraries().indexOf(lib);
+    if (isScribe) {
+      items.push({ label: "New Text…", run: () => openNewDocModal("", a) });
+      items.push({ label: "New Folder…", run: () => openFolderModal("create", "", a) });
+      sep();
+      items.push({ label: "Rename Library…", run: () => openLibraryModal("rename", a) });
+      if (idx > 0) items.push({ label: "Move Up", run: () => moveLibraryOrder(a, -1) });
+      if (idx < getLibraries().length - 1) items.push({ label: "Move Down", run: () => moveLibraryOrder(a, 1) });
+    }
+    items.push({ label: collapsedLibraries.has(a) ? "Expand" : "Collapse", run: () => toggleLibraryNode(a) });
+    items.push({ label: "Expand All Inside", run: () => setLibraryExpandedDeep(a, true) });
+    items.push({ label: "Collapse All Inside", run: () => setLibraryExpandedDeep(a, false) });
+    if (isScribe && getLibraries().length > 1) {
+      sep();
+      items.push({ label: "Delete Library…", danger: true, run: () => deleteLibrary(a) });
+    }
+  } else if (kind === "folder") {
+    if (isScribe) {
+      items.push({ label: "New Text Here…", run: () => openNewDocModal(b, a) });
+      items.push({ label: "New Subfolder…", run: () => openFolderModal("create", b, a, true) });
+      sep();
+      items.push({ label: "Rename / Move…", run: () => openFolderModal("rename", b, a) });
+      items.push({ label: "Remove Folder…", danger: true, run: () => removeLibraryFolder(b, a) });
+    } else {
+      items.push({ label: collapsedLibraryFolders.has(libFolderKey(a, b)) ? "Expand" : "Collapse", run: () => toggleLibraryFolder(b, a) });
+    }
+  } else if (kind === "text") {
+    const doc = (state.corpus || []).find(d => d.id === a);
+    if (!doc) return items;
+    const witCount = Array.isArray(doc.witnesses) ? doc.witnesses.length : 0;
+    items.push({ label: "Open", run: () => selectDoc(a) });
+    if (witCount) items.push({ label: "Open Attachments Viewer", run: () => { if (typeof openDocWithSourceViewer === "function") openDocWithSourceViewer(a); } });
+    if (isScribe) {
+      sep();
+      items.push({ label: "Attach Files…", run: () => attachFilesToDoc(a) });
+      items.push({ label: "Manage Attachments…", run: () => openManageSourcesModal(a) });
+      items.push({ label: "Edit Title & Info…", run: () => openEditDocInfoModal(a) });
+    }
+    if (witCount) items.push({ label: ltIsBrowserEdition() ? "Download Attachments (.zip)" : "Show Attachments in Finder", run: () => revealDocSourcesInFinder(a) });
+  } else if (kind === "attachment") {
+    items.push({ label: "Open in Viewer", run: () => openSidebarAttachment(a, b) });
+    if (isScribe) items.push({ label: "Rename", run: () => startSidebarAttachRename(a, b) });
+    items.push({ label: ltIsBrowserEdition() ? "Download" : "Show in Finder", run: () => revealSpecificWitnessInFinder(a, b) });
+    if (isScribe) {
+      items.push({ label: "Numbering & Direction…", run: () => openManageSourcesModal(a) });
+      sep();
+      items.push({ label: "Delete Attachment…", danger: true, run: () => removeWitnessFromDoc(a, b) });
+    }
+  }
+  return items;
+}
+
+// Browser edition stores attachments itself (downloads); the Mac app reveals them in Finder
+function ltIsBrowserEdition() {
+  return Boolean(window.CJWAttachmentsBridge);
+}
+
+let libraryTreeMenuItems = [];
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.getElementById("ltContextMenu")) { e.stopPropagation(); closeLibraryTreeMenu(); } }, true);
+window.addEventListener("blur", () => closeLibraryTreeMenu());
+window.addEventListener("resize", () => closeLibraryTreeMenu());
+
+function openLibraryTreeMenu(ev, kind, a, b) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  closeLibraryTreeMenu();
+  libraryTreeMenuItems = buildLibraryTreeMenuItems(kind, a, b);
+  if (!libraryTreeMenuItems.length) return;
+  const m = document.createElement("div");
+  m.id = "ltContextMenu";
+  m.className = "lt-menu";
+  m.innerHTML = libraryTreeMenuItems.map((it, i) => it.sep
+    ? `<div class="lt-menu-sep"></div>`
+    : `<button type="button" class="lt-menu-item ${it.danger ? "is-danger" : ""}" onclick="runLibraryTreeMenuItem(${i})">${escapeHtml(it.label)}</button>`
+  ).join("");
+  document.body.appendChild(m);
+  const x = ev && Number.isFinite(ev.clientX) && ev.clientX ? ev.clientX : 40;
+  const y = ev && Number.isFinite(ev.clientY) && ev.clientY ? ev.clientY : 80;
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(6, Math.min(window.innerWidth - r.width - 6, x))}px`;
+  m.style.top = `${Math.max(6, Math.min(window.innerHeight - r.height - 6, y + 2))}px`;
+  setTimeout(() => document.addEventListener("mousedown", onLibraryTreeMenuOutside, true), 0);
+}
+
+function runLibraryTreeMenuItem(i) {
+  const it = libraryTreeMenuItems[i];
+  closeLibraryTreeMenu();
+  if (it && typeof it.run === "function") it.run();
+}
+
+function setLibraryExpandedDeep(libId, expand) {
+  if (expand) {
+    collapsedLibraries.delete(libId);
+    getLibraryFolderPaths(libId).forEach(p => collapsedLibraryFolders.delete(libFolderKey(libId, p)));
+  } else {
+    getLibraryFolderPaths(libId).forEach(p => collapsedLibraryFolders.add(libFolderKey(libId, p)));
+    if (typeof sourceViewerState !== "undefined") {
+      (state.corpus || []).forEach(d => { if (getDocLibraryId(d) === libId) sourceViewerState.expandedSidebarDocIds.delete(d.id); });
+    }
+  }
+  saveUiPreferences();
+  renderSidebar();
+}
+
+// ---- Library CRUD --------------------------------------------------------------
+let libraryModalState = null;
+
+function openLibraryModal(mode, libId) {
+  if (!isScribe) return;
+  const lib = libId ? getLibraryById(libId) : null;
+  libraryModalState = { mode: mode === "rename" && lib ? "rename" : "create", libId: lib ? lib.id : "" };
+  folderModalState = null;
+  document.getElementById("folderModalTitle").textContent = libraryModalState.mode === "rename" ? "Rename Library" : "New Library";
+  document.getElementById("folderModalBody").innerHTML = `
+    <div style="display:grid;grid-template-columns:115px 1fr;gap:8px;align-items:center;font-size:12.5px;">
+      <label><strong>Library Name</strong></label>
+      <input id="lm_name" type="text" value="${escapeHtml(lib && libraryModalState.mode === "rename" ? lib.name : "")}" placeholder="e.g. Japanese Buddhist Tales" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveLibraryModal();}">
+    </div>
+    <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">Libraries are top-level collections. Each holds its own folders and texts; drag folders or texts between libraries in the sidebar.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" onclick="closeFolderModal()">Cancel</button>
+      <button class="btn active" onclick="saveLibraryModal()">${libraryModalState.mode === "rename" ? "Save" : "Create Library"}</button>
+    </div>
+  `;
+  document.getElementById("folderModal").classList.add("open");
+  setTimeout(() => { const inp = document.getElementById("lm_name"); if (inp) { inp.focus(); inp.select(); } }, 30);
+}
+
+function saveLibraryModal() {
+  if (!libraryModalState) return;
+  const name = String((document.getElementById("lm_name") || {}).value || "").trim();
+  if (!name) {
+    alert("Please enter a library name.");
+    return;
+  }
+  ensureLibrariesSchema();
+  if (libraryModalState.mode === "rename") {
+    const lib = getLibraryById(libraryModalState.libId);
+    if (lib) lib.name = name;
+  } else {
+    const id = newLibraryId();
+    state.libraries.push({ id, name, folders: [] });
+    collapsedLibraries.delete(id);
+    libraryContextId = id;
+  }
+  libraryModalState = null;
+  saveState();
+  closeFolderModal();
+  renderSidebar();
+}
+
+function moveLibraryOrder(libId, delta) {
+  const libs = getLibraries();
+  const idx = libs.findIndex(l => l.id === libId);
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= libs.length) return;
+  const [lib] = libs.splice(idx, 1);
+  libs.splice(target, 0, lib);
+  saveState();
+  renderSidebar();
+}
+
+function moveLibraryBefore(libId, targetLibId, placeAfter) {
+  const libs = getLibraries();
+  const idx = libs.findIndex(l => l.id === libId);
+  if (idx < 0 || libId === targetLibId) return;
+  const [lib] = libs.splice(idx, 1);
+  let tIdx = libs.findIndex(l => l.id === targetLibId);
+  if (tIdx < 0) tIdx = libs.length;
+  else if (placeAfter) tIdx += 1;
+  libs.splice(tIdx, 0, lib);
+  saveState();
+  renderSidebar();
+}
+
+function deleteLibrary(libId) {
+  if (!isScribe) return;
+  const libs = getLibraries();
+  const lib = getLibraryById(libId);
+  if (!lib || libs.length < 2) return;
+  const dest = libs[libs.indexOf(lib) === 0 ? 1 : 0];
+  const docs = (state.corpus || []).filter(d => getDocLibraryId(d) === libId);
+  const folders = getLibraryFolderPaths(libId);
+  const what = docs.length || folders.length
+    ? `\n\nIts ${docs.length} text(s) and ${folders.length} folder(s) will be moved into "${dest.name}". No texts are deleted.`
+    : "";
+  if (!confirm(`Delete library "${lib.name}"?${what}`)) return;
+  folders.forEach(f => { if (!dest.folders.includes(f)) dest.folders.push(f); });
+  docs.forEach(d => { d.libraryId = dest.id; });
+  state.libraries = libs.filter(l => l.id !== libId);
+  collapsedLibraries.delete(libId);
+  if (libraryContextId === libId) libraryContextId = dest.id;
+  syncFolderMirror();
+  saveState();
+  renderSidebar();
+}
+
+// ---- Moves -----------------------------------------------------------------------
+function moveDocToLibraryFolder(docId, destFolder, destLibId) {
+  const doc = (state.corpus || []).find(d => d.id === docId);
+  if (!doc) return;
+  const normDest = normalizeFolderPath(destFolder || "");
+  const fromLib = getDocLibraryId(doc);
+  const toLib = destLibId && getLibraryById(destLibId) ? destLibId : fromLib;
+  if ((doc.folder || "") === normDest && fromLib === toLib) return;
+
+  if (doc.id === activeDocId) {
+    const lbl = getLibraryById(toLib) ? getLibraryById(toLib).name : "Library";
+    pushUndoSnapshot(normDest ? `Move to ${lbl} / ${normDest}` : `Move to ${lbl}`);
+  }
+  doc.folder = normDest;
+  doc.collection = normDest;
+  doc.libraryId = toLib;
+  if (normDest) ensureLibraryFolderRecorded(normDest, toLib);
+  expandLibraryPathTo(toLib, normDest);
+  saveState(doc.id);
+  if (typeof relocateDocSourcesInFinderIfNeeded === "function") relocateDocSourcesInFinderIfNeeded(doc);
+  renderSidebar();
+  renderBanner();
+  syncNativeWindowSubtitle();
+}
+
+function moveFolderToLibraryParent(oldPath, newParentPath, fromLibId, toLibId) {
+  const normOld = normalizeFolderPath(oldPath);
+  const normParent = normalizeFolderPath(newParentPath || "");
+  const fromLib = getLibraryById(fromLibId) || getLibraryById(getContextLibraryId());
+  const toLib = getLibraryById(toLibId) || fromLib;
+  if (!normOld || !fromLib || !toLib) return;
+  const sameLib = fromLib.id === toLib.id;
+  if (sameLib && (normParent === normOld || normParent.startsWith(normOld + "/"))) return;
+  const baseName = normOld.split("/").pop();
+  const newPath = normParent ? `${normParent}/${baseName}` : baseName;
+  if (sameLib && newPath === normOld) return;
+
+  const remap = (f) => (f === normOld ? newPath : (f.startsWith(normOld + "/") ? newPath + f.slice(normOld.length) : null));
+  const moving = getLibraryFolderPaths(fromLib.id).filter(f => f === normOld || f.startsWith(normOld + "/"));
+  fromLib.folders = fromLib.folders.filter(f => !(f === normOld || f.startsWith(normOld + "/")));
+  moving.forEach(f => {
+    const n = remap(f);
+    if (n && !toLib.folders.includes(n)) toLib.folders.push(n);
+  });
+  if (normParent && !toLib.folders.includes(normParent)) toLib.folders.push(normParent);
+  expandLibraryPathTo(toLib.id, newPath);
+
+  (state.corpus || []).forEach(d => {
+    if (getDocLibraryId(d) !== fromLib.id) return;
+    const n = remap(d.folder || "");
+    if (n === null) return;
+    d.folder = n;
+    d.collection = n;
+    d.libraryId = toLib.id;
+    if (typeof relocateDocSourcesInFinderIfNeeded === "function") relocateDocSourcesInFinderIfNeeded(d);
+  });
+
+  syncFolderMirror();
+  saveState();
+  renderSidebar();
+  renderBanner();
+  syncNativeWindowSubtitle();
+}
+
+// ---- Drag & drop -------------------------------------------------------------------
 let libDndBound = false;
 let draggedLibItem = null;
 let currentLibDropEl = null;
 let libHoverExpandTimer = null;
-let libHoverExpandPath = "";
+let libHoverExpandKey = "";
 
 function clearLibDragHighlights() {
   if (currentLibDropEl) {
@@ -1232,281 +1843,196 @@ function clearLibDragHighlights() {
   if (libHoverExpandTimer) {
     clearTimeout(libHoverExpandTimer);
     libHoverExpandTimer = null;
-    libHoverExpandPath = "";
+    libHoverExpandKey = "";
   }
 }
 
 function setLibDropHighlight(el, clsName) {
   const cls = clsName || "lib-drop-over";
   if (currentLibDropEl === el && el && el.classList.contains(cls)) return;
-  if (currentLibDropEl) {
-    currentLibDropEl.classList.remove("lib-drop-over", "lib-attach-drop-before", "lib-attach-drop-after");
-  }
+  if (currentLibDropEl) currentLibDropEl.classList.remove("lib-drop-over", "lib-attach-drop-before", "lib-attach-drop-after");
   currentLibDropEl = el || null;
   if (currentLibDropEl) currentLibDropEl.classList.add(cls);
 }
 
-function isValidLibraryDrop(dragItem, targetFolder) {
-  if (!dragItem) return false;
-  const dest = normalizeFolderPath(targetFolder || "");
-  if (dragItem.kind === "doc") {
-    return dest !== (dragItem.fromFolder || "");
-  }
-  if (dragItem.kind === "folder") {
-    if (dest === dragItem.path || dest.startsWith(dragItem.path + "/")) return false;
-    return dest !== (dragItem.fromParent || "");
-  }
-  return false;
-}
-
-function resolveLibraryDropTarget(ev, containerEl) {
+// Resolves the tree row under the pointer into a drop destination for the dragged item.
+function resolveLibraryDropTarget(ev, item) {
   const t = ev.target;
-  if (!t || !t.closest) return null;
-  const folderZone = t.closest("[data-drop-folder]");
-  if (folderZone) {
-    const folderPath = folderZone.getAttribute("data-drop-folder") || "";
-    const group = folderZone.closest(".lib-folder-group");
-    const row = group ? group.querySelector(":scope > .lib-folder-row") : folderZone;
-    return { targetFolder: folderPath, highlightEl: row || folderZone, folderRowEl: row, folderGroupEl: group };
-  }
-  const rootZone = t.closest("[data-drop-root]");
-  if (rootZone) {
-    return { targetFolder: "", highlightEl: document.getElementById("libRootDropZone") || rootZone };
-  }
-  if (t === containerEl) {
-    return { targetFolder: "", highlightEl: document.getElementById("libRootDropZone") || document.getElementById("libHeaderBar") };
-  }
-  return null;
-}
+  if (!t || !t.closest || !item) return null;
+  const row = t.closest(".lt-row");
+  const emptyRow = t.closest(".lt-empty");
+  const before = (r) => (ev.clientY - r.getBoundingClientRect().top) < r.getBoundingClientRect().height / 2;
 
-function moveDocToLibraryFolder(docId, destFolder) {
-  const doc = (state.corpus || []).find(d => d.id === docId);
-  if (!doc) return;
-  const normDest = normalizeFolderPath(destFolder || "");
-  if ((doc.folder || "") === normDest) return;
-
-  const beforeSnap = JSON.parse(JSON.stringify(doc));
-  if (doc.id === activeDocId) {
-    pushUndoSnapshot(normDest ? `Move to ${normDest}` : "Move to Library root");
-  }
-  doc.folder = normDest;
-  doc.collection = normDest;
-  if (normDest) {
-    ensureLibraryFolderRecorded(normDest);
-    normDest.split("/").forEach((_, i, arr) => collapsedLibraryFolders.delete(arr.slice(0, i + 1).join("/")));
-  }
-  saveState(doc.id);
-  if (typeof relocateDocSourcesInFinderIfNeeded === "function") relocateDocSourcesInFinderIfNeeded(doc);
-  renderSidebar();
-  renderBanner();
-  syncNativeWindowSubtitle();
-}
-
-function moveFolderToLibraryParent(oldPath, newParentPath) {
-  const normOld = normalizeFolderPath(oldPath);
-  const normParent = normalizeFolderPath(newParentPath || "");
-  if (!normOld) return;
-  if (normParent === normOld || normParent.startsWith(normOld + "/")) return;
-  const baseName = normOld.split("/").pop();
-  const newPath = normParent ? `${normParent}/${baseName}` : baseName;
-  if (newPath === normOld) return;
-
-  state.folders = Array.isArray(state.folders) ? state.folders : [];
-  state.folders = state.folders.map(f => {
-    if (f === normOld) return newPath;
-    if (f.startsWith(normOld + "/")) return newPath + f.slice(oldPath.length);
-    return f;
-  });
-  if (!state.folders.includes(newPath)) state.folders.push(newPath);
-  newPath.split("/").forEach((_, i, arr) => collapsedLibraryFolders.delete(arr.slice(0, i + 1).join("/")));
-
-  (state.corpus || []).forEach(d => {
-    let moved = false;
-    if (d.folder === normOld) {
-      d.folder = newPath;
-      d.collection = newPath;
-      moved = true;
-    } else if ((d.folder || "").startsWith(normOld + "/")) {
-      d.folder = newPath + d.folder.slice(normOld.length);
-      d.collection = d.folder;
-      moved = true;
+  if (item.kind === "attachment") {
+    if (!row) return null;
+    if (row.matches(".lt-attach[data-attach-id]")) {
+      const placeAfter = !before(row);
+      return { kind: "attachment", targetDocId: row.getAttribute("data-attach-doc-id") || "", targetWitId: row.getAttribute("data-attach-id") || "", placeAfter, highlightEl: row, cls: placeAfter ? "lib-attach-drop-after" : "lib-attach-drop-before" };
     }
-    if (moved && typeof relocateDocSourcesInFinderIfNeeded === "function") {
-      relocateDocSourcesInFinderIfNeeded(d);
+    if (row.matches(".lt-text[data-doc-id]")) {
+      return { kind: "attachment", targetDocId: row.getAttribute("data-doc-id") || "", targetWitId: "", placeAfter: true, highlightEl: row, cls: "lib-drop-over", expandDocId: row.getAttribute("data-doc-id") || "" };
     }
-  });
+    return null;
+  }
 
-  saveState();
-  renderSidebar();
-  renderBanner();
-  syncNativeWindowSubtitle();
+  if (item.kind === "library") {
+    if (!row || !row.matches("[data-lt-lib-row]")) return null;
+    const targetLibId = row.getAttribute("data-lt-lib") || "";
+    if (targetLibId === item.libId) return null;
+    const placeAfter = !before(row);
+    return { kind: "library", targetLibId, placeAfter, highlightEl: row, cls: placeAfter ? "lib-attach-drop-after" : "lib-attach-drop-before" };
+  }
+
+  // doc / folder
+  let libId = "", folder = "", highlightEl = null, expandKey = "", expandLib = "", expandFolder = "";
+  if (row && row.matches("[data-lt-lib-row]")) {
+    libId = row.getAttribute("data-lt-lib") || "";
+    folder = "";
+    highlightEl = row;
+    if (collapsedLibraries.has(libId)) { expandKey = "lib:" + libId; expandLib = libId; }
+  } else if (row && row.matches(".lt-folder[data-lt-folder]")) {
+    libId = row.getAttribute("data-lt-lib") || "";
+    folder = row.getAttribute("data-lt-folder") || "";
+    highlightEl = row;
+    if (collapsedLibraryFolders.has(libFolderKey(libId, folder))) { expandKey = "f:" + libFolderKey(libId, folder); expandLib = libId; expandFolder = folder; }
+  } else if (row && row.matches(".lt-text[data-doc-id]")) {
+    libId = row.getAttribute("data-lt-lib") || "";
+    folder = row.getAttribute("data-doc-folder") || "";
+    const parentFolderRow = folder
+      ? row.closest(".lt-node-folder") && row.closest(".lt-node-folder").querySelector(":scope > .lt-folder")
+      : row.closest(".lt-node-lib") && row.closest(".lt-node-lib").querySelector(":scope > .lt-lib");
+    highlightEl = parentFolderRow || row;
+  } else if (row && row.matches(".lt-attach")) {
+    const textRow = row.closest(".lt-node-text") && row.closest(".lt-node-text").querySelector(":scope > .lt-text");
+    if (!textRow) return null;
+    libId = textRow.getAttribute("data-lt-lib") || "";
+    folder = textRow.getAttribute("data-doc-folder") || "";
+    const parentFolderRow = folder
+      ? textRow.closest(".lt-node-folder") && textRow.closest(".lt-node-folder").querySelector(":scope > .lt-folder")
+      : textRow.closest(".lt-node-lib") && textRow.closest(".lt-node-lib").querySelector(":scope > .lt-lib");
+    highlightEl = parentFolderRow || textRow;
+  } else if (emptyRow) {
+    const folderNode = emptyRow.closest(".lt-node-folder");
+    const libNode = emptyRow.closest(".lt-node-lib");
+    if (folderNode) {
+      const fr = folderNode.querySelector(":scope > .lt-folder");
+      libId = fr.getAttribute("data-lt-lib") || "";
+      folder = fr.getAttribute("data-lt-folder") || "";
+      highlightEl = fr;
+    } else if (libNode) {
+      const lr = libNode.querySelector(":scope > .lt-lib");
+      libId = lr.getAttribute("data-lt-lib") || "";
+      highlightEl = lr;
+    }
+  } else {
+    return null;
+  }
+  if (!libId) return null;
+
+  if (item.kind === "doc") {
+    if (libId === item.fromLib && normalizeFolderPath(folder) === (item.fromFolder || "")) return null;
+  } else if (item.kind === "folder") {
+    if (libId === item.fromLib) {
+      if (folder === item.path || folder.startsWith(item.path + "/")) return null;
+      if (folder === (item.fromParent || "")) return null;
+    }
+  }
+  return { kind: item.kind, libId, folder, highlightEl, cls: "lib-drop-over", expandKey, expandLib, expandFolder };
 }
 
 function initLibraryDragAndDrop(containerEl) {
   if (libDndBound || !containerEl) return;
   libDndBound = true;
 
-  function resolveAttachmentDropTarget(ev) {
-    const t = ev.target;
-    if (!t || !t.closest) return null;
-    const rowEl = t.closest(".lib-attach-row[data-attach-id]");
-    if (rowEl) {
-      const targetDocId = rowEl.getAttribute("data-attach-doc-id") || "";
-      const targetWitId = rowEl.getAttribute("data-attach-id") || "";
-      const rect = rowEl.getBoundingClientRect();
-      const placeAfter = (ev.clientY - rect.top) > rect.height / 2;
-      return { targetDocId, targetWitId, placeAfter, highlightEl: rowEl, cls: placeAfter ? "lib-attach-drop-after" : "lib-attach-drop-before" };
-    }
-    const drawerEl = t.closest(".lib-attach-drawer[data-attach-doc-id]");
-    if (drawerEl) {
-      const targetDocId = drawerEl.getAttribute("data-attach-doc-id") || "";
-      return { targetDocId, targetWitId: "", placeAfter: true, highlightEl: drawerEl, cls: "lib-drop-over" };
-    }
-    const docEl = t.closest(".corpus-item[data-doc-id]");
-    if (docEl) {
-      const targetDocId = docEl.getAttribute("data-doc-id") || "";
-      return { targetDocId, targetWitId: "", placeAfter: true, highlightEl: docEl, cls: "lib-drop-over" };
-    }
-    return null;
-  }
-
   containerEl.addEventListener("dragstart", (e) => {
     if (!isScribe) { e.preventDefault(); return; }
     if (e.target.closest && e.target.closest("button, input, textarea, select")) { e.preventDefault(); return; }
-
-    const attachEl = e.target.closest && e.target.closest(".lib-attach-row[data-attach-id]");
-    if (attachEl) {
-      const docId = attachEl.getAttribute("data-attach-doc-id") || "";
-      const witId = attachEl.getAttribute("data-attach-id") || "";
-      draggedLibItem = { kind: "attachment", docId, witId };
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", "attach:" + docId + ":" + witId);
-      }
-      attachEl.classList.add("is-dragging");
-      containerEl.classList.add("is-dragging-lib");
+    const row = e.target.closest && e.target.closest(".lt-row");
+    if (!row) return;
+    let payload = "";
+    if (row.matches(".lt-attach[data-attach-id]")) {
+      draggedLibItem = { kind: "attachment", docId: row.getAttribute("data-attach-doc-id") || "", witId: row.getAttribute("data-attach-id") || "" };
+      payload = "attach:" + draggedLibItem.docId + ":" + draggedLibItem.witId;
+    } else if (row.matches(".lt-text[data-doc-id]")) {
+      draggedLibItem = { kind: "doc", id: row.getAttribute("data-doc-id") || "", fromFolder: normalizeFolderPath(row.getAttribute("data-doc-folder") || ""), fromLib: row.getAttribute("data-lt-lib") || "" };
+      payload = "doc:" + draggedLibItem.id;
+    } else if (row.matches(".lt-folder[data-lt-folder]")) {
+      const path = normalizeFolderPath(row.getAttribute("data-lt-folder") || "");
+      draggedLibItem = { kind: "folder", path, fromParent: path.includes("/") ? path.split("/").slice(0, -1).join("/") : "", fromLib: row.getAttribute("data-lt-lib") || "" };
+      payload = "folder:" + path;
+    } else if (row.matches("[data-lt-lib-row]")) {
+      draggedLibItem = { kind: "library", libId: row.getAttribute("data-lt-lib") || "" };
+      payload = "library:" + draggedLibItem.libId;
+    } else {
       return;
     }
-
-    const docEl = e.target.closest && e.target.closest(".corpus-item[data-doc-id]");
-    if (docEl) {
-      const docId = docEl.getAttribute("data-doc-id") || "";
-      const fromFolder = normalizeFolderPath(docEl.getAttribute("data-doc-folder") || "");
-      draggedLibItem = { kind: "doc", id: docId, fromFolder };
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", "doc:" + docId);
-      }
-      docEl.classList.add("is-dragging");
-      containerEl.classList.add("is-dragging-lib");
-      if (fromFolder) containerEl.classList.add("is-dragging-nested");
-      return;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", payload);
     }
-
-    const folderEl = e.target.closest && e.target.closest(".lib-folder-row[data-drag-folder]");
-    if (folderEl) {
-      const path = normalizeFolderPath(folderEl.getAttribute("data-drag-folder") || "");
-      const fromParent = path.includes("/") ? path.split("/").slice(0, -1).join("/") : "";
-      draggedLibItem = { kind: "folder", path, fromParent };
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", "folder:" + path);
-      }
-      folderEl.classList.add("is-dragging");
-      containerEl.classList.add("is-dragging-lib");
-      if (fromParent) containerEl.classList.add("is-dragging-nested");
-    }
+    row.classList.add("is-dragging");
+    containerEl.classList.add("is-dragging-lib");
   });
 
   containerEl.addEventListener("dragover", (e) => {
     if (!draggedLibItem || !isScribe) return;
-    if (draggedLibItem.kind === "attachment") {
-      const attTarget = resolveAttachmentDropTarget(e);
-      if (!attTarget || (attTarget.targetDocId === draggedLibItem.docId && attTarget.targetWitId === draggedLibItem.witId)) {
-        setLibDropHighlight(null);
-        return;
-      }
-      if (!attTarget.targetWitId && attTarget.targetDocId === draggedLibItem.docId && !attTarget.highlightEl.classList.contains("lib-attach-drawer")) {
-        setLibDropHighlight(null);
-        return;
-      }
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      setLibDropHighlight(attTarget.highlightEl, attTarget.cls);
-      return;
-    }
-
-    const resolved = resolveLibraryDropTarget(e, containerEl);
-    if (!resolved) {
-      clearLibDragHighlights();
-      return;
-    }
-
-    if (resolved.folderGroupEl && resolved.folderGroupEl.classList.contains("is-collapsed")) {
-      const hoverPath = resolved.targetFolder;
-      if (hoverPath && hoverPath !== libHoverExpandPath && !(draggedLibItem.kind === "folder" && hoverPath === draggedLibItem.path)) {
-        if (libHoverExpandTimer) clearTimeout(libHoverExpandTimer);
-        libHoverExpandPath = hoverPath;
-        libHoverExpandTimer = setTimeout(() => {
-          collapsedLibraryFolders.delete(hoverPath);
-          if (resolved.folderGroupEl) {
-            resolved.folderGroupEl.classList.remove("is-collapsed");
-            const caret = resolved.folderRowEl && resolved.folderRowEl.querySelector(".lib-folder-caret");
-            if (caret) caret.textContent = "▾";
-          }
-        }, 500);
-      }
-    } else if (libHoverExpandTimer) {
-      clearTimeout(libHoverExpandTimer);
-      libHoverExpandTimer = null;
-      libHoverExpandPath = "";
-    }
-
-    if (!isValidLibraryDrop(draggedLibItem, resolved.targetFolder)) {
+    const target = resolveLibraryDropTarget(e, draggedLibItem);
+    if (!target) {
       setLibDropHighlight(null);
       return;
     }
-
+    // Hover-to-expand collapsed libraries / folders / texts
+    const hoverKey = target.expandKey || (target.expandDocId ? "d:" + target.expandDocId : "");
+    if (hoverKey && hoverKey !== libHoverExpandKey) {
+      if (libHoverExpandTimer) clearTimeout(libHoverExpandTimer);
+      libHoverExpandKey = hoverKey;
+      libHoverExpandTimer = setTimeout(() => {
+        if (target.expandDocId && typeof sourceViewerState !== "undefined") {
+          const doc = (state.corpus || []).find(d => d.id === target.expandDocId);
+          if (doc && Array.isArray(doc.witnesses) && doc.witnesses.length && !sourceViewerState.expandedSidebarDocIds.has(doc.id)) {
+            sourceViewerState.expandedSidebarDocIds.add(doc.id);
+            renderSidebar();
+          }
+        } else if (target.expandLib) {
+          expandLibraryPathTo(target.expandLib, target.expandFolder || "");
+          renderSidebar();
+        }
+        libHoverExpandKey = "";
+      }, 550);
+    } else if (!hoverKey && libHoverExpandTimer) {
+      clearTimeout(libHoverExpandTimer);
+      libHoverExpandTimer = null;
+      libHoverExpandKey = "";
+    }
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    setLibDropHighlight(resolved.highlightEl);
+    setLibDropHighlight(target.highlightEl, target.cls);
   });
 
   containerEl.addEventListener("dragleave", (e) => {
-    if (!e.relatedTarget || !containerEl.contains(e.relatedTarget)) {
-      clearLibDragHighlights();
-    }
+    if (!e.relatedTarget || !containerEl.contains(e.relatedTarget)) clearLibDragHighlights();
   });
 
   containerEl.addEventListener("drop", (e) => {
     if (!draggedLibItem || !isScribe) return;
     const item = draggedLibItem;
-    if (item.kind === "attachment") {
-      const attTarget = resolveAttachmentDropTarget(e);
-      clearLibDragHighlights();
-      containerEl.classList.remove("is-dragging-lib", "is-dragging-nested");
-      draggedLibItem = null;
-      if (!attTarget) return;
-      if (attTarget.targetDocId === item.docId && attTarget.targetWitId === item.witId) return;
-      if (!attTarget.targetWitId && attTarget.targetDocId === item.docId && !attTarget.highlightEl.classList.contains("lib-attach-drawer")) return;
-      e.preventDefault();
-      if (typeof moveOrReorderAttachmentFromSidebar === "function") {
-        moveOrReorderAttachmentFromSidebar(item.docId, item.witId, attTarget.targetDocId, attTarget.targetWitId, attTarget.placeAfter);
-      }
-      return;
-    }
-
-    const resolved = resolveLibraryDropTarget(e, containerEl);
+    const target = resolveLibraryDropTarget(e, item);
     clearLibDragHighlights();
     containerEl.classList.remove("is-dragging-lib", "is-dragging-nested");
     draggedLibItem = null;
-
-    if (!resolved || !isValidLibraryDrop(item, resolved.targetFolder)) return;
+    if (!target) return;
     e.preventDefault();
-    if (item.kind === "doc") {
-      moveDocToLibraryFolder(item.id, resolved.targetFolder);
+    if (item.kind === "attachment") {
+      if (target.targetDocId === item.docId && target.targetWitId === item.witId) return;
+      if (typeof moveOrReorderAttachmentFromSidebar === "function") {
+        moveOrReorderAttachmentFromSidebar(item.docId, item.witId, target.targetDocId, target.targetWitId, target.placeAfter);
+      }
+    } else if (item.kind === "library") {
+      moveLibraryBefore(item.libId, target.targetLibId, target.placeAfter);
+    } else if (item.kind === "doc") {
+      moveDocToLibraryFolder(item.id, target.folder, target.libId);
     } else if (item.kind === "folder") {
-      moveFolderToLibraryParent(item.path, resolved.targetFolder);
+      moveFolderToLibraryParent(item.path, target.folder, item.fromLib, target.libId);
     }
   });
 
@@ -1518,37 +2044,61 @@ function initLibraryDragAndDrop(containerEl) {
   });
 }
 
-function openFolderModal(mode, targetPath) {
+// ---- Folder modal (library-aware) --------------------------------------------------
+function buildLibrarySelectOptionsHtml(selectedLibId) {
+  return getLibraries().map(l => `<option value="${escapeHtml(l.id)}" ${l.id === selectedLibId ? "selected" : ""}>${escapeHtml(l.name)}</option>`).join("");
+}
+
+function renderFolderModalParentOptions() {
+  if (!folderModalState) return;
+  const libSel = document.getElementById("fm_lib");
+  const parentSel = document.getElementById("fm_parent");
+  if (!libSel || !parentSel) return;
+  const libId = libSel.value;
+  const { mode, oldPath, oldLibId } = folderModalState;
+  const isRename = mode === "rename" && oldPath;
+  const paths = getLibraryFolderPaths(libId).filter(p => !(isRename && libId === oldLibId && (p === oldPath || p.startsWith(oldPath + "/"))));
+  const keep = parentSel.getAttribute("data-default") || "";
+  parentSel.innerHTML = `<option value="">(Top level of library)</option>` + paths.map(p =>
+    `<option value="${escapeHtml(p)}" ${p === keep ? "selected" : ""}>${escapeHtml(p.replace(/\//g, " / "))}</option>`
+  ).join("");
+}
+
+// openFolderModal(mode, path, libId, asParent): create → `path` is the default parent; rename → `path` is the folder
+function openFolderModal(mode, targetPath, libId, asParent) {
   if (!isScribe) return;
-  folderModalState = { mode: mode || "create", oldPath: targetPath || "" };
+  ensureLibrariesSchema();
   const isRename = mode === "rename" && targetPath;
-  const allPaths = getAllLibraryFolderPaths().filter(p => !isRename || (p !== targetPath && !p.startsWith(targetPath + "/")));
+  const lib = getLibraryById(libId) || getLibraryById(getContextLibraryId()) || getLibraries()[0];
+  libraryModalState = null;
+  folderModalState = { mode: isRename ? "rename" : "create", oldPath: isRename ? targetPath : "", oldLibId: lib.id };
   let defaultParent = "";
   let defaultName = "";
   if (isRename) {
     const parts = targetPath.split("/");
     defaultName = parts.pop() || "";
     defaultParent = parts.join("/");
+  } else if (asParent || targetPath) {
+    defaultParent = normalizeFolderPath(targetPath || "");
   }
 
-  const parentOpts = `<option value="">(Top level in Library)</option>` + allPaths.map(p =>
-    `<option value="${escapeHtml(p)}" ${p === defaultParent ? "selected" : ""}>${escapeHtml(p.replace(/\//g, " / "))}</option>`
-  ).join("");
-
-  document.getElementById("folderModalTitle").textContent = isRename ? `Rename / Move Folder` : `Create Folder`;
+  document.getElementById("folderModalTitle").textContent = isRename ? "Rename / Move Folder" : "New Folder";
   document.getElementById("folderModalBody").innerHTML = `
     <div style="display:grid;grid-template-columns:115px 1fr;gap:8px;align-items:center;font-size:12.5px;">
+      <label><strong>Library</strong></label>
+      <select id="fm_lib" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;" onchange="document.getElementById('fm_parent').setAttribute('data-default',''); renderFolderModalParentOptions();">${buildLibrarySelectOptionsHtml(lib.id)}</select>
       <label><strong>Parent Folder</strong></label>
-      <select id="fm_parent" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;">${parentOpts}</select>
+      <select id="fm_parent" data-default="${escapeHtml(defaultParent)}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;"></select>
       <label><strong>Folder Name</strong></label>
       <input id="fm_name" type="text" value="${escapeHtml(defaultName)}" placeholder="e.g. 日本霊異記" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveFolderModal();}">
     </div>
-    <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">Tip: You can nest folders multiple levels deep (for example, <strong>説話</strong> → <strong>日本霊異記</strong> → texts like <strong>上巻　序</strong>).</div>
+    <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">Tip: folders can be nested (for example, <strong>説話</strong> → <strong>日本霊異記</strong> → texts like <strong>上巻　序</strong>).</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn" onclick="closeFolderModal()">Cancel</button>
       <button class="btn active" onclick="saveFolderModal()">${isRename ? "Save Folder" : "Create Folder"}</button>
     </div>
   `;
+  renderFolderModalParentOptions();
   document.getElementById("folderModal").classList.add("open");
   setTimeout(() => {
     const inp = document.getElementById("fm_name");
@@ -1558,11 +2108,14 @@ function openFolderModal(mode, targetPath) {
 
 function closeFolderModal() {
   folderModalState = null;
+  libraryModalState = null;
   document.getElementById("folderModal").classList.remove("open");
 }
 
 function saveFolderModal() {
+  if (libraryModalState) { saveLibraryModal(); return; }
   if (!folderModalState) return;
+  const libId = (document.getElementById("fm_lib") || {}).value || getContextLibraryId();
   const parent = normalizeFolderPath(document.getElementById("fm_parent").value || "");
   const rawName = normalizeFolderPath(document.getElementById("fm_name").value || "");
   if (!rawName) {
@@ -1570,63 +2123,65 @@ function saveFolderModal() {
     return;
   }
   const newPath = parent ? `${parent}/${rawName}` : rawName;
-  state.folders = Array.isArray(state.folders) ? state.folders : [];
+  const lib = getLibraryById(libId);
+  if (!lib) return;
 
   if (folderModalState.mode === "rename" && folderModalState.oldPath) {
     const oldPath = folderModalState.oldPath;
-    if (oldPath !== newPath) {
-      state.folders = state.folders.map(f => {
-        if (f === oldPath) return newPath;
-        if (f.startsWith(oldPath + "/")) return newPath + f.slice(oldPath.length);
-        return f;
-      });
-      if (!state.folders.includes(newPath)) state.folders.push(newPath);
+    const fromLibId = folderModalState.oldLibId;
+    if (oldPath !== newPath || fromLibId !== libId) {
+      const fromLib = getLibraryById(fromLibId) || lib;
+      const remap = (f) => (f === oldPath ? newPath : (f.startsWith(oldPath + "/") ? newPath + f.slice(oldPath.length) : null));
+      const moving = getLibraryFolderPaths(fromLib.id).filter(f => f === oldPath || f.startsWith(oldPath + "/"));
+      fromLib.folders = fromLib.folders.filter(f => !(f === oldPath || f.startsWith(oldPath + "/")));
+      moving.forEach(f => { const n = remap(f); if (n && !lib.folders.includes(n)) lib.folders.push(n); });
+      if (!lib.folders.includes(newPath)) lib.folders.push(newPath);
       (state.corpus || []).forEach(d => {
-        let moved = false;
-        if (d.folder === oldPath) {
-          d.folder = newPath;
-          d.collection = newPath;
-          moved = true;
-        } else if ((d.folder || "").startsWith(oldPath + "/")) {
-          d.folder = newPath + d.folder.slice(oldPath.length);
-          d.collection = d.folder;
-          moved = true;
-        }
-        if (moved && typeof relocateDocSourcesInFinderIfNeeded === "function") {
-          relocateDocSourcesInFinderIfNeeded(d);
-        }
+        if (getDocLibraryId(d) !== fromLib.id) return;
+        const n = remap(d.folder || "");
+        if (n === null) return;
+        d.folder = n;
+        d.collection = n;
+        d.libraryId = lib.id;
+        if (typeof relocateDocSourcesInFinderIfNeeded === "function") relocateDocSourcesInFinderIfNeeded(d);
       });
+      expandLibraryPathTo(lib.id, newPath);
+      syncFolderMirror();
       saveState();
     }
   } else {
-    if (!state.folders.includes(newPath)) state.folders.push(newPath);
-    collapsedLibraryFolders.delete(newPath);
+    if (!lib.folders.includes(newPath)) lib.folders.push(newPath);
+    expandLibraryPathTo(lib.id, newPath);
+    libraryContextId = lib.id;
+    syncFolderMirror();
     saveState();
   }
 
   closeFolderModal();
+  saveUiPreferences();
   renderSidebar();
   renderBanner();
   syncNativeWindowSubtitle();
 }
 
-function removeLibraryFolder(folderPath) {
+function removeLibraryFolder(folderPath, libId) {
   if (!isScribe || !folderPath) return;
-  const affectedDocs = (state.corpus || []).filter(d => d.folder === folderPath || (d.folder || "").startsWith(folderPath + "/"));
+  const lib = getLibraryById(libId) || getLibraryById(getContextLibraryId());
+  if (!lib) return;
+  const affectedDocs = (state.corpus || []).filter(d => getDocLibraryId(d) === lib.id && (d.folder === folderPath || (d.folder || "").startsWith(folderPath + "/")));
   const parentPath = folderPath.includes("/") ? folderPath.split("/").slice(0, -1).join("/") : "";
   if (affectedDocs.length > 0) {
-    const destLabel = parentPath ? `parent folder "${parentPath}"` : "top level of Library";
+    const destLabel = parentPath ? `parent folder "${parentPath}"` : `top level of "${lib.name}"`;
     if (!confirm(`Move ${affectedDocs.length} text(s) inside "${folderPath}" to ${destLabel} and remove this folder? (No texts will be deleted.)`)) return;
   }
-  state.folders = (state.folders || []).filter(f => f !== folderPath && !f.startsWith(folderPath + "/"));
-  if (parentPath && !state.folders.includes(parentPath)) state.folders.push(parentPath);
+  lib.folders = lib.folders.filter(f => f !== folderPath && !f.startsWith(folderPath + "/"));
+  if (parentPath && !lib.folders.includes(parentPath)) lib.folders.push(parentPath);
   affectedDocs.forEach(d => {
     d.folder = parentPath;
     d.collection = parentPath;
-    if (typeof relocateDocSourcesInFinderIfNeeded === "function") {
-      relocateDocSourcesInFinderIfNeeded(d);
-    }
+    if (typeof relocateDocSourcesInFinderIfNeeded === "function") relocateDocSourcesInFinderIfNeeded(d);
   });
+  syncFolderMirror();
   saveState();
   renderSidebar();
   renderBanner();
@@ -1636,11 +2191,9 @@ function removeLibraryFolder(folderPath) {
 function selectDoc(id) {
   activeDocId = id;
   const doc = getActiveDoc();
-  if (doc && doc.folder) {
-    const parts = doc.folder.split("/");
-    for (let i = 1; i <= parts.length; i++) {
-      collapsedLibraryFolders.delete(parts.slice(0, i).join("/"));
-    }
+  if (doc) {
+    libraryContextId = getDocLibraryId(doc);
+    expandLibraryTreeToDoc(doc);
   }
   activeSelection = null;
   stageView = "primary";
@@ -2491,12 +3044,7 @@ function runTopbarSearch(autoJump = true) {
       const cnt = countDocSearchHits(doc, qLower);
       if (cnt > 0) {
         searchState.libHitCounts.set(doc.id, cnt);
-        if (doc.folder) {
-          const parts = doc.folder.split("/");
-          for (let i = 1; i <= parts.length; i++) {
-            collapsedLibraryFolders.delete(parts.slice(0, i).join("/"));
-          }
-        }
+        expandLibraryTreeToDoc(doc);
       }
     }
     renderSidebar();
@@ -2508,7 +3056,7 @@ function runTopbarSearch(autoJump = true) {
         toggleSidebar();
       }
       requestAnimationFrame(() => {
-        const firstHitEl = document.querySelector("#corpusList .corpus-item.lib-search-hit");
+        const firstHitEl = document.querySelector("#corpusList .lt-text.lib-search-hit");
         if (firstHitEl) firstHitEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     }
@@ -2790,11 +3338,8 @@ function onPrimarySentClick(ev, paraId, idx) {
   pendingEnSelectionRange = null;
 
   syncActiveSentenceHighlightInPlace();
-  if (cw) cw.classList.add("open");
+  showCompanionEditor();
   renderCompanionWindow();
-  if (typeof onParagraphActivatedSyncSource === "function") {
-    onParagraphActivatedSyncSource(paraId);
-  }
 
   // Center both the clicked sentence in the text window and its highlighted note(s) in the notes panel.
   if (clickedEl) {
@@ -2816,6 +3361,7 @@ function onKakikudashiSpanClick(ev, paraId, idx, isUnmapped) {
 }
 
 function closeCompanionWindow() {
+  if (IS_CW_POPOUT) return; // the editor window is closed with its own window button
   flushAnyPendingDankuEdits();
   const cw = document.getElementById("companionWindow");
   const wasOpen = Boolean(cw && cw.classList.contains("open"));
@@ -2846,6 +3392,29 @@ document.addEventListener("click", (e) => {
 });
 
 function setWindowMode(mode, skipSave) {
+  if (IS_CW_POPOUT) return;
+  // Mac app: the editor opens in its own window by default (no floating panel)
+  if (mode === "float" && cwPopoutSupported()) mode = "window";
+  if (mode === "window" && !cwPopoutSupported()) mode = "float";
+  if (mode === "window") {
+    windowMode = "window";
+    ["float", "bottom", "left", "window"].forEach(m => {
+      const el = document.getElementById("winMode_" + m);
+      if (el) el.classList.toggle("active", m === "window");
+    });
+    document.getElementById("stageBody").classList.remove("dock-left");
+    const cwEl = document.getElementById("companionWindow");
+    if (cwEl) cwEl.classList.remove("open");
+    if (!skipSave) saveUiPreferences();
+    if (activeSelection && !cwPoppedOut) popOutCompanionWindow();
+    return;
+  }
+  if (cwPoppedOut) {
+    // Docking from the separate window: close it; __cwPopoutClosed shows the docked editor
+    cwDockTarget = mode;
+    nativeBridge.invoke("cwPopoutClose").catch(() => {});
+    return;
+  }
   const prevActiveEl = activeSelection
     ? getTategakiActiveSentEl(activeSelection.paraId, activeSelection.idx)
     : null;
@@ -2856,11 +3425,11 @@ function setWindowMode(mode, skipSave) {
   const stageBody = document.getElementById("stageBody");
   win.classList.remove("mode-float", "mode-bottom", "mode-left");
   win.classList.add("mode-" + mode);
-  if (mode !== "float") {
-    win.style.top = ""; win.style.left = ""; win.style.right = ""; win.style.bottom = ""; win.style.margin = ""; win.style.width = ""; win.style.height = "";
-  }
+  win.style.top = ""; win.style.left = ""; win.style.right = ""; win.style.bottom = ""; win.style.margin = ""; win.style.width = ""; win.style.height = "";
+  win.classList.remove("cw-sized");
+  if (mode === "float") applyCompanionFloatSize(win);
   stageBody.classList.toggle("dock-left", mode === "left");
-  ["float", "bottom", "left"].forEach(m => {
+  ["float", "bottom", "left", "window"].forEach(m => {
     const el = document.getElementById("winMode_" + m);
     if (el) el.classList.toggle("active", m === mode);
   });
@@ -2868,6 +3437,133 @@ function setWindowMode(mode, skipSave) {
   if (prevActiveEl && win.classList.contains("open")) {
     anchorElementInTategakiView(prevActiveEl, prevRelX);
   }
+}
+
+// ---- Sentence Editor layers: show/hide per text, drag to share the width -----------
+const CW_LAYER_KEYS = ["prim", "kk", "en"];
+const CW_LAYER_LABELS = { prim: "原文", kk: "書き下し", en: "English" };
+const CW_LAYER_MIN_PX = 170;
+let cwHiddenLayersByDoc = {};               // docId -> ["prim" | "kk" | "en"] hidden in the Sentence Editor
+let cwLayerWeights = { prim: 1, kk: 1, en: 1 }; // relative column widths
+
+function loadCwLayerPrefs(p) {
+  if (!p || typeof p !== "object") return;
+  if (p.cwHiddenLayersByDoc && typeof p.cwHiddenLayersByDoc === "object") {
+    cwHiddenLayersByDoc = {};
+    Object.keys(p.cwHiddenLayersByDoc).forEach(id => {
+      const arr = (Array.isArray(p.cwHiddenLayersByDoc[id]) ? p.cwHiddenLayersByDoc[id] : []).filter(k => CW_LAYER_KEYS.includes(k));
+      if (arr.length) cwHiddenLayersByDoc[id] = arr;
+    });
+  }
+  if (p.cwLayerWeights && typeof p.cwLayerWeights === "object") {
+    CW_LAYER_KEYS.forEach(k => {
+      const w = Number(p.cwLayerWeights[k]);
+      if (isFinite(w) && w > 0.05 && w < 20) cwLayerWeights[k] = w;
+    });
+  }
+}
+
+function getCwAvailableLayers(doc) {
+  return ["prim", ...(doc && doc.hasKakikudashi ? ["kk"] : []), "en"];
+}
+
+function getCwVisibleLayers(doc) {
+  const hidden = new Set((doc && cwHiddenLayersByDoc[doc.id]) || []);
+  const vis = getCwAvailableLayers(doc).filter(k => !hidden.has(k));
+  return vis.length ? vis : ["prim"];
+}
+
+function toggleCwLayer(key) {
+  const doc = getActiveDoc();
+  if (!doc) return;
+  const hidden = new Set(cwHiddenLayersByDoc[doc.id] || []);
+  if (hidden.has(key)) {
+    hidden.delete(key);
+  } else {
+    const stillVisible = getCwAvailableLayers(doc).filter(k => k !== key && !hidden.has(k));
+    if (!stillVisible.length) return; // keep at least one layer
+    hidden.add(key);
+  }
+  if (hidden.size) cwHiddenLayersByDoc[doc.id] = Array.from(hidden);
+  else delete cwHiddenLayersByDoc[doc.id];
+  saveUiPreferences();
+  renderCompanionWindow();
+}
+
+function cwLayerGridColumns(keys) {
+  return keys.map(k => `minmax(${CW_LAYER_MIN_PX}px, ${(cwLayerWeights[k] || 1).toFixed(4)}fr)`).join(" 10px ");
+}
+
+function resetCwLayerWeights() {
+  CW_LAYER_KEYS.forEach(k => { cwLayerWeights[k] = 1; });
+  saveUiPreferences();
+  renderCompanionWindow();
+}
+
+function renderCwLayerToggles(doc) {
+  const el = document.getElementById("cwLayerToggles");
+  if (!el) return;
+  const visible = new Set(getCwVisibleLayers(doc));
+  const avail = getCwAvailableLayers(doc);
+  el.innerHTML = avail.map(k => {
+    const on = visible.has(k);
+    const onlyOne = on && visible.size === 1;
+    return `<button type="button" class="cw-layer-chip ${on ? "on" : ""}" ${onlyOne ? "disabled" : ""} onclick="toggleCwLayer('${k}')" title="${onlyOne ? "At least one layer stays visible" : `${on ? "Hide" : "Show"} the ${CW_LAYER_LABELS[k]} layer for this text`}">${on ? "✓ " : ""}${CW_LAYER_LABELS[k]}</button>`;
+  }).join("");
+}
+
+let cwGutterDrag = null;
+document.addEventListener("mousedown", (e) => {
+  const g = e.target && e.target.closest ? e.target.closest(".cw-layer-gutter") : null;
+  if (!g || e.button !== 0) return;
+  e.preventDefault();
+  const grid = g.parentElement;
+  const lk = g.dataset.left, rk = g.dataset.right;
+  const lEl = grid.querySelector(`.cw-layer-col[data-layer="${lk}"]`);
+  const rEl = grid.querySelector(`.cw-layer-col[data-layer="${rk}"]`);
+  if (!lEl || !rEl) return;
+  cwGutterDrag = {
+    grid, lk, rk, x: e.clientX,
+    lw: lEl.getBoundingClientRect().width,
+    rw: rEl.getBoundingClientRect().width,
+    sumW: (cwLayerWeights[lk] || 1) + (cwLayerWeights[rk] || 1),
+    keys: Array.from(grid.querySelectorAll(".cw-layer-col")).map(c => c.dataset.layer)
+  };
+  g.classList.add("dragging");
+  document.body.classList.add("cw-col-resizing");
+});
+document.addEventListener("mousemove", (e) => {
+  if (!cwGutterDrag) return;
+  e.preventDefault();
+  const d = cwGutterDrag;
+  const total = d.lw + d.rw;
+  const nl = Math.max(CW_LAYER_MIN_PX, Math.min(total - CW_LAYER_MIN_PX, d.lw + (e.clientX - d.x)));
+  cwLayerWeights[d.lk] = d.sumW * nl / total;
+  cwLayerWeights[d.rk] = d.sumW * (total - nl) / total;
+  d.grid.style.gridTemplateColumns = cwLayerGridColumns(d.keys);
+});
+const stopCwGutterDrag = () => {
+  if (!cwGutterDrag) return;
+  document.querySelectorAll(".cw-layer-gutter.dragging").forEach(g => g.classList.remove("dragging"));
+  cwGutterDrag = null;
+  document.body.classList.remove("cw-col-resizing");
+  saveUiPreferences();
+};
+document.addEventListener("mouseup", stopCwGutterDrag);
+window.addEventListener("blur", stopCwGutterDrag);
+document.addEventListener("dblclick", (e) => {
+  if (e.target && e.target.closest && e.target.closest(".cw-layer-gutter")) resetCwLayerWeights();
+});
+
+// Floating Sentence Editor: the size you last dragged it to (it stays anchored to the bottom until moved)
+function applyCompanionFloatSize(win) {
+  win = win || document.getElementById("companionWindow");
+  if (!win || windowMode !== "float") return;
+  const w = panelSizes.cwFloatWidth, h = panelSizes.cwFloatHeight;
+  if (!w && !h) return;
+  win.classList.add("cw-sized");
+  if (w) win.style.width = w + "px";
+  if (h) win.style.height = h + "px";
 }
 
 function renderCompanionWindow() {
@@ -2887,18 +3583,346 @@ function renderCompanionWindow() {
 
   document.getElementById("cwTitleText").textContent = doc.title.split("—")[0].trim();
 
-  const cards = [];
-  cards.push(renderPrimarySentenceCard(doc, para, units, idx));
-  if (doc.hasKakikudashi) {
-    cards.push(renderOptionalKakikudashiCard(doc, para, idx, sentMeta));
-  }
-  cards.push(renderEnglishProductCard(doc, para, idx, sentMeta));
+  // Layers shown for this text (toggle in the header), side by side; drag the gutters to share the width
+  const visibleLayers = getCwVisibleLayers(doc);
+  const cardFor = {
+    prim: () => renderPrimarySentenceCard(doc, para, units, idx),
+    kk: () => renderOptionalKakikudashiCard(doc, para, idx, sentMeta),
+    en: () => renderEnglishProductCard(doc, para, idx, sentMeta)
+  };
+  const colsHtml = visibleLayers.map((k, i) => (i
+    ? `<div class="cw-layer-gutter" data-left="${visibleLayers[i - 1]}" data-right="${k}" title="Drag to resize these layers (double-click: equal widths)"></div>`
+    : "") + `<div class="cw-layer-col" data-layer="${k}">${cardFor[k]()}</div>`).join("");
 
-  const srcAnchorBar = typeof buildCompanionSourceAnchorBarHtml === "function" ? buildCompanionSourceAnchorBarHtml(doc, para) : "";
-  document.getElementById("cwBody").innerHTML = `${srcAnchorBar}<div class="cw-layers-grid">${cards.join("")}</div>`;
+  document.getElementById("cwBody").innerHTML = `<div class="cw-layers-grid cw-layers-n${visibleLayers.length}" style="grid-template-columns:${cwLayerGridColumns(visibleLayers)}">${colsHtml}</div>`;
+  renderCwLayerToggles(doc);
 
   attachSpanMapperSelectionListener("kkMapperBox", "assignKkSelBtn", "appendKkSelBtn", "kakikudashi");
   attachSpanMapperSelectionListener("enMapperBox", "assignEnSelBtn", "appendEnSelBtn", "english");
+  observeCompanionBoxSizes(document.getElementById("cwBody"));
+  updateCompanionSentenceNav(doc);
+  if (cwPoppedOut) cwPopoutPushFocus();
+  if (IS_CW_POPOUT) cwPopoutNotifyFocus(doc);
+}
+
+// ---- Previous / Next sentence in the Sentence Editor ------------------------------
+// Ordered list of every sentence in a text: [{ paraId, idx }]
+function listDocSentencePositions(doc) {
+  const out = [];
+  (doc && Array.isArray(doc.paragraphs) ? doc.paragraphs : []).forEach(p => {
+    const n = getParaUnitsAndMeta(p).units.length;
+    for (let i = 0; i < n; i++) out.push({ paraId: p.id, idx: i });
+  });
+  return out;
+}
+
+function currentSentencePosition(doc) {
+  if (!activeSelection) return { list: [], pos: -1 };
+  const list = listDocSentencePositions(doc);
+  const pos = list.findIndex(x => x.paraId === activeSelection.paraId && x.idx === activeSelection.idx);
+  return { list, pos };
+}
+
+function updateCompanionSentenceNav(doc) {
+  const { list, pos } = currentSentencePosition(doc);
+  const prev = document.getElementById("cwPrevBtn");
+  const next = document.getElementById("cwNextBtn");
+  const lbl = document.getElementById("cwPosLabel");
+  if (prev) prev.disabled = pos <= 0;
+  if (next) next.disabled = pos < 0 || pos >= list.length - 1;
+  if (lbl) lbl.textContent = pos >= 0 ? `${pos + 1} / ${list.length}` : "";
+}
+
+function stepCompanionSentence(delta) {
+  const doc = getActiveDoc();
+  if (!doc || !activeSelection) return;
+  flushAnyPendingDankuEdits();
+  const { list, pos } = currentSentencePosition(doc);
+  const target = list[pos + delta];
+  if (pos < 0 || !target) return;
+  activeSelection = { paraId: target.paraId, idx: target.idx };
+  pendingKkSelectionRange = null;
+  pendingEnSelectionRange = null;
+  syncActiveSentenceHighlightInPlace();
+  renderCompanionWindow();
+  if (!IS_CW_POPOUT) {
+    const el = getTategakiActiveSentEl(target.paraId, target.idx);
+    if (el) anchorElementInTategakiView(el, null, true);
+    requestAnimationFrame(() => centerActiveNoteInRail());
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!activeSelection || !e.altKey || !(e.metaKey || e.ctrlKey)) return;
+  const cw = document.getElementById("companionWindow");
+  if (!IS_CW_POPOUT && !cwPoppedOut && !(cw && cw.classList.contains("open"))) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); stepCompanionSentence(1); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); stepCompanionSentence(-1); }
+});
+
+// ---- Sentence Editor in its own window (Mac app) ------------------------------------
+// The editor window is a second copy of the app showing only the editor. It gets the
+// current library from this window, sends every edit back here (this window saves), and
+// both windows follow the same sentence.
+const IS_CW_POPOUT = Boolean(window.__CJW_EDITOR_POPOUT__);
+if (IS_CW_POPOUT) document.documentElement.classList.add("cw-popout-window");
+let cwPoppedOut = false;          // main window: the editor is in its own window
+let cwPopoutApplying = false;     // main window: applying an edit that came from the editor window
+let cwPopoutDocId = "";
+let cwPopoutDocJson = "";         // last version of that text both windows agree on
+let cwPopoutFocusKey = "";
+let cwDockTarget = "";            // "bottom" | "left" when the separate window is being docked
+let cwPopoutOpening = false;
+
+// Show the editor for the active sentence: in its own window (Mac default) or docked in this window
+function showCompanionEditor() {
+  if (windowMode === "window" && cwPopoutSupported()) {
+    if (!cwPoppedOut) popOutCompanionWindow();
+    return;
+  }
+  const cw = document.getElementById("companionWindow");
+  if (cw) cw.classList.add("open");
+}
+
+function cwPopoutSupported() {
+  return Boolean(window.__IS_NATIVE_MAC_APP__) && !IS_CW_POPOUT && nativeBridge.isAvailable;
+}
+
+function cwPopoutFocusPayload() {
+  const doc = getActiveDoc();
+  if (!doc || !activeSelection) return null;
+  return {
+    docId: doc.id,
+    paraId: activeSelection.paraId,
+    idx: activeSelection.idx,
+    docTitle: doc.title || "",
+    docJson: JSON.stringify(doc),
+    kunJson: JSON.stringify(state.kunSelections || {})
+  };
+}
+
+async function popOutCompanionWindow() {
+  if (!cwPopoutSupported() || cwPopoutOpening) return;
+  if (windowMode !== "window") {
+    windowMode = "window";
+    ["float", "bottom", "left", "window"].forEach(m => {
+      const el = document.getElementById("winMode_" + m);
+      if (el) el.classList.toggle("active", m === "window");
+    });
+    document.getElementById("stageBody").classList.remove("dock-left");
+    saveUiPreferences();
+  }
+  cwPopoutOpening = true;
+  flushAnyPendingDankuEdits();
+  flushLocalStateSaveNow();
+  const focus = cwPopoutFocusPayload();
+  try {
+    await nativeBridge.invoke("cwPopoutOpen", { stateJson: JSON.stringify(state), focus });
+  } catch (err) {
+    cwPopoutOpening = false;
+    alert("Could not open the editor in its own window: " + ((err && err.message) || err));
+    return;
+  }
+  cwPopoutOpening = false;
+  cwPoppedOut = true;
+  document.body.classList.add("cw-popped-out");
+  const cw = document.getElementById("companionWindow");
+  if (cw) cw.classList.remove("open");
+  if (focus) {
+    cwPopoutDocId = focus.docId;
+    cwPopoutDocJson = focus.docJson;
+    cwPopoutFocusKey = `${focus.docId}|${focus.paraId}|${focus.idx}`;
+  }
+}
+
+// Main window → editor window: the sentence to show (and that text's latest version)
+function cwPopoutPushFocus() {
+  const f = cwPopoutFocusPayload();
+  if (!f) return;
+  const key = `${f.docId}|${f.paraId}|${f.idx}`;
+  if (key === cwPopoutFocusKey && f.docId === cwPopoutDocId && f.docJson === cwPopoutDocJson) return;
+  cwPopoutFocusKey = key;
+  cwPopoutDocId = f.docId;
+  cwPopoutDocJson = f.docJson;
+  nativeBridge.invoke("cwPopoutFocus", { focus: f }).catch(() => {});
+}
+
+// Main window → editor window: the text changed here (AI edit, undo, notes…)
+function cwPopoutPushDocIfChanged() {
+  if (!cwPopoutDocId) return;
+  const doc = state.corpus.find(d => d.id === cwPopoutDocId);
+  if (!doc) return;
+  const json = JSON.stringify(doc);
+  if (json === cwPopoutDocJson) return;
+  cwPopoutDocJson = json;
+  nativeBridge.invoke("cwPopoutPushDoc", { docId: doc.id, docJson: json, kunJson: JSON.stringify(state.kunSelections || {}) }).catch(() => {});
+}
+
+// Editor window → main window: apply an edit, then save it here
+window.__cwApplyFromPopout = function(payload) {
+  if (!payload || !payload.docId || !payload.docJson) return;
+  const i = state.corpus.findIndex(d => d.id === payload.docId);
+  if (i < 0) return;
+  let doc;
+  try { doc = JSON.parse(payload.docJson); } catch (_) { return; }
+  cwPopoutApplying = true;
+  try {
+    state.corpus[i] = doc;
+    if (payload.kunJson) { try { state.kunSelections = JSON.parse(payload.kunJson); } catch (_) {} }
+    cwPopoutDocId = payload.docId;
+    cwPopoutDocJson = payload.docJson;
+    if (doc.id === activeDocId) {
+      renderPrimaryStage();
+      if (typeof renderNotesRail === "function") renderNotesRail();
+    }
+    persistStateNow();
+  } finally {
+    cwPopoutApplying = false;
+  }
+};
+
+// Editor window → main window: it moved to another sentence
+window.__cwPopoutFocusChanged = function(f) {
+  if (!f || f.docId !== activeDocId) return;
+  activeSelection = { paraId: f.paraId, idx: f.idx };
+  cwPopoutFocusKey = `${f.docId}|${f.paraId}|${f.idx}`;
+  syncActiveSentenceHighlightInPlace();
+  const el = getTategakiActiveSentEl(f.paraId, f.idx);
+  if (el) anchorElementInTategakiView(el, null, true);
+  requestAnimationFrame(() => centerActiveNoteInRail());
+};
+
+// Editor window closed (or docked back): show the editor inside this window again
+window.__cwPopoutDockTo = function(mode) {
+  cwDockTarget = Array.isArray(mode) ? mode[0] : mode;
+};
+
+// The separate window closed: docked → show the editor here; closed with its window button → done editing
+window.__cwPopoutClosed = function() {
+  if (!cwPoppedOut) return;
+  cwPoppedOut = false;
+  cwPopoutDocId = "";
+  cwPopoutDocJson = "";
+  cwPopoutFocusKey = "";
+  document.body.classList.remove("cw-popped-out");
+  const target = (cwDockTarget === "left" || cwDockTarget === "bottom") ? cwDockTarget : "";
+  cwDockTarget = "";
+  if (target) {
+    setWindowMode(target);
+    if (activeSelection) {
+      const cw = document.getElementById("companionWindow");
+      if (cw) cw.classList.add("open");
+      renderCompanionWindow();
+      const el = getTategakiActiveSentEl(activeSelection.paraId, activeSelection.idx);
+      if (el) anchorElementInTategakiView(el, null, true);
+    }
+  } else if (activeSelection) {
+    activeSelection = null;
+    pendingKkSelectionRange = null;
+    pendingEnSelectionRange = null;
+    syncActiveSentenceHighlightInPlace();
+  }
+};
+
+// Editor window → main window: remember its layer / size settings
+window.__cwApplyPrefsFromPopout = function(json) {
+  if (Array.isArray(json)) json = json[0];
+  let p = null;
+  try { p = JSON.parse(json); } catch (_) { return; }
+  if (!p) return;
+  if (p.cwHiddenLayersByDoc || p.cwLayerWeights) loadCwLayerPrefs(p);
+  if (p.panelSizes) CW_BOX_SIZE_KEYS.forEach(k => { if (typeof p.panelSizes[k] === "number") panelSizes[k] = p.panelSizes[k]; });
+  if (typeof p.editFontSize === "number") {
+    editFontSize = Math.min(22, Math.max(11.5, p.editFontSize));
+    document.documentElement.style.setProperty("--edit-size", editFontSize + "px");
+  }
+  saveUiPreferences();
+};
+
+// ---- (inside the editor window) ----
+let cwPopoutLastSentJson = "";
+let cwPopoutLastNotifiedKey = "";
+
+function cwPopoutSendDocToMain() {
+  const doc = getActiveDoc();
+  if (!doc) return;
+  const json = JSON.stringify(doc);
+  if (json === cwPopoutLastSentJson) return;
+  cwPopoutLastSentJson = json;
+  nativeBridge.invoke("cwPopoutDocChanged", { docId: doc.id, docJson: json, kunJson: JSON.stringify(state.kunSelections || {}) }).catch(err => {
+    console.error("Editor window: could not hand the edit to the main window", err);
+  });
+}
+
+function cwPopoutNotifyFocus(doc) {
+  if (!doc || !activeSelection) return;
+  const key = `${doc.id}|${activeSelection.paraId}|${activeSelection.idx}`;
+  if (key === cwPopoutLastNotifiedKey) return;
+  cwPopoutLastNotifiedKey = key;
+  nativeBridge.invoke("cwPopoutFocusChanged", { docId: doc.id, paraId: activeSelection.paraId, idx: activeSelection.idx, docTitle: doc.title || "" }).catch(() => {});
+}
+
+function cwPopoutApplyDoc(docId, docJson, kunJson) {
+  let doc;
+  try { doc = JSON.parse(docJson); } catch (_) { return false; }
+  const i = state.corpus.findIndex(d => d.id === docId);
+  if (i >= 0) state.corpus[i] = doc; else state.corpus.push(doc);
+  if (kunJson) { try { state.kunSelections = JSON.parse(kunJson); } catch (_) {} }
+  cwPopoutLastSentJson = docJson;
+  return true;
+}
+
+// Re-render the editor without losing the place you are typing in
+function cwPopoutRerenderKeepingCaret() {
+  const ae = document.activeElement;
+  const keep = ae && ae.id && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT")
+    ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd, top: ae.scrollTop } : null;
+  renderCompanionWindow();
+  if (keep) {
+    const el = document.getElementById(keep.id);
+    if (el) {
+      el.focus();
+      try { el.setSelectionRange(keep.s, keep.e); } catch (_) {}
+      el.scrollTop = keep.top;
+    }
+  }
+}
+
+window.__cwPopoutFocus = function(f) {
+  if (!f || !f.docId) return;
+  if (f.docJson) cwPopoutApplyDoc(f.docId, f.docJson, f.kunJson);
+  const docChanged = activeDocId !== f.docId;
+  activeDocId = f.docId;
+  activeSelection = { paraId: f.paraId, idx: f.idx };
+  cwPopoutLastNotifiedKey = `${f.docId}|${f.paraId}|${f.idx}`;
+  pendingKkSelectionRange = null;
+  pendingEnSelectionRange = null;
+  const cw = document.getElementById("companionWindow");
+  if (cw) cw.classList.add("open");
+  if (docChanged) renderPrimaryStage();
+  renderCompanionWindow();
+};
+
+window.__cwPopoutReceiveDoc = function(p) {
+  if (!p || !p.docId || !p.docJson) return;
+  const cur = state.corpus.find(d => d.id === p.docId);
+  if (cur && JSON.stringify(cur) === p.docJson) return;
+  if (!cwPopoutApplyDoc(p.docId, p.docJson, p.kunJson)) return;
+  if (p.docId === activeDocId && activeSelection) cwPopoutRerenderKeepingCaret();
+};
+
+function dockCompanionWindowBack(mode) {
+  flushLocalStateSaveNow();
+  nativeBridge.invoke("cwPopoutDock", { mode: mode === "left" ? "left" : "bottom" }).catch(() => {});
+}
+
+async function cwPopoutBoot() {
+  try {
+    const res = await nativeBridge.invoke("cwPopoutReady");
+    if (res && res.focus) window.__cwPopoutFocus(res.focus);
+  } catch (err) {
+    console.error("Editor window: no sentence to show", err);
+  }
 }
 
 function renderPrimarySentenceCard(doc, para, units, idx) {
@@ -2925,6 +3949,7 @@ function renderPrimarySentenceCard(doc, para, units, idx) {
         <textarea
           id="${taId}"
           class="layer-textarea jp-input"
+          data-size-key="primSentenceHeight"${cwBoxHeightStyle("primSentenceHeight")}
           data-para-id="${para.id}"
           data-start-idx="${idx}"
           data-orig-start="${units[idx] ? units[idx].start : 0}"
@@ -2974,6 +3999,7 @@ function renderOptionalKakikudashiCard(doc, para, idx, sentMeta) {
         <textarea
           id="${taId}"
           class="layer-textarea jp-input"
+          data-size-key="kkSentenceHeight"${cwBoxHeightStyle("kkSentenceHeight")}
           placeholder="Write 書き下し for this sentence, or highlight & map from the full paragraph below..."
           oninput="onDirectSpanInput('${para.id}', ${idx}, 'kakikudashi', this.value, '${previewId}')"
         >${escapeHtml(assignedText)}</textarea>
@@ -3007,13 +4033,14 @@ function renderOptionalKakikudashiCard(doc, para, idx, sentMeta) {
                 ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'kakikudashi')">✕ Unlink</button>` : ""}
                 <button type="button" class="btn btn-sm ${showFullKkParaEditor ? 'active' : ''}" onclick="toggleFullKkParaEditor()">✎ Full Para</button>
               ` : ""}
+              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('kakikudashi')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">⤢ Fit</button>
             </span>
           </div>
-          <div class="en-mapper-box jp-mapper" id="kkMapperBox" data-total-len="${kkFull.length}">${renderParagraphSpanMapperBox(para, idx, "kakikudashi")}</div>
+          <div class="en-mapper-box jp-mapper" id="kkMapperBox" data-size-key="kkMapperHeight"${cwBoxHeightStyle("kkMapperHeight", CW_MAPPER_DEFAULT_HEIGHT)} data-total-len="${kkFull.length}">${renderParagraphSpanMapperBox(para, idx, "kakikudashi")}</div>
           ${showFullKkParaEditor && isScribe ? `
             <div>
               <div style="font-size:11px;color:var(--ink-muted);margin-bottom:3px;">Full Paragraph 書き下し Editor:</div>
-              <textarea class="layer-textarea jp-input" style="min-height:85px;" oninput="onFullParaLayerInput('${para.id}', 'kakikudashi', this.value)">${escapeHtml(kkFull)}</textarea>
+              <textarea class="layer-textarea jp-input" data-size-key="kkFullParaHeight"${cwBoxHeightStyle("kkFullParaHeight", 150)} oninput="onFullParaLayerInput('${para.id}', 'kakikudashi', this.value)">${escapeHtml(kkFull)}</textarea>
             </div>
           ` : ""}
         </div>
@@ -3039,6 +4066,7 @@ function renderEnglishProductCard(doc, para, idx, sentMeta) {
     mainEditorHtml = `
       <textarea
         class="layer-textarea en-input"
+        data-size-key="enSentenceHeight"${cwBoxHeightStyle("enSentenceHeight")}
         placeholder="Write English translation for this sentence..."
         oninput="onDirectSpanInput('${para.id}', ${idx}, 'english', this.value, null)"
       >${escapeHtml(assignedText)}</textarea>
@@ -3070,13 +4098,14 @@ function renderEnglishProductCard(doc, para, idx, sentMeta) {
                 ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'english')">✕ Unlink</button>` : ""}
                 <button type="button" class="btn btn-sm ${showFullEnParaEditor ? 'active' : ''}" onclick="toggleFullEnParaEditor()">✎ Full Para</button>
               ` : ""}
+              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('english')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">⤢ Fit</button>
             </span>
           </div>
-          <div class="en-mapper-box" id="enMapperBox" data-total-len="${en.length}">${renderParagraphSpanMapperBox(para, idx, "english")}</div>
+          <div class="en-mapper-box" id="enMapperBox" data-size-key="enMapperHeight"${cwBoxHeightStyle("enMapperHeight", CW_MAPPER_DEFAULT_HEIGHT)} data-total-len="${en.length}">${renderParagraphSpanMapperBox(para, idx, "english")}</div>
           ${showFullEnParaEditor && isScribe ? `
             <div>
               <div style="font-size:11px;color:var(--ink-muted);margin-bottom:3px;">Full Paragraph English:</div>
-              <textarea class="layer-textarea en-input" style="min-height:85px;" oninput="onFullParaLayerInput('${para.id}', 'english', this.value)">${escapeHtml(en)}</textarea>
+              <textarea class="layer-textarea en-input" data-size-key="enFullParaHeight"${cwBoxHeightStyle("enFullParaHeight", 150)} oninput="onFullParaLayerInput('${para.id}', 'english', this.value)">${escapeHtml(en)}</textarea>
             </div>
           ` : ""}
         </div>
@@ -4181,7 +5210,7 @@ function jumpToFootnoteSentence(paraId, sentIdx) {
   pendingKkSelectionRange = null;
   pendingEnSelectionRange = null;
   renderPrimaryStage();
-  document.getElementById("companionWindow").classList.add("open");
+  showCompanionEditor();
   renderCompanionWindow();
   const activeEl = document.querySelector(".doc-sent.active-sent");
   if (activeEl) activeEl.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
@@ -4624,6 +5653,68 @@ document.addEventListener("mousedown", (ev) => {
 
   document.addEventListener("mouseup", stopDrag);
   window.addEventListener("blur", stopDrag);
+
+  // Resize from any edge or corner (float mode); the window may grow up to the reading area's full height
+  let rs = null;
+  ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach(dir => {
+    const h = document.createElement("div");
+    h.className = `cw-float-handle cw-fh-${dir}`;
+    h.dataset.dir = dir;
+    win.appendChild(h);
+    h.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || windowMode !== "float") return;
+      e.preventDefault();
+      e.stopPropagation();
+      const parent = win.offsetParent || document.body;
+      const pr = parent.getBoundingClientRect();
+      const r = win.getBoundingClientRect();
+      const start = { left: r.left - pr.left, top: r.top - pr.top, width: r.width, height: r.height };
+      win.classList.add("cw-sized");
+      win.style.right = "auto";
+      win.style.bottom = "auto";
+      win.style.margin = "0";
+      win.style.left = Math.round(start.left) + "px";
+      win.style.top = Math.round(start.top) + "px";
+      win.style.width = Math.round(start.width) + "px";
+      win.style.height = Math.round(start.height) + "px";
+      rs = { dir, x: e.clientX, y: e.clientY, start, pw: pr.width, ph: pr.height };
+      document.body.classList.add("cw-resizing");
+    });
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!rs) return;
+    e.preventDefault();
+    const { dir, start, pw, ph } = rs;
+    const dx = e.clientX - rs.x, dy = e.clientY - rs.y;
+    const pad = 8, minW = 360, minH = 200;
+    let { left, top, width, height } = start;
+    if (dir.includes("e")) width = start.width + dx;
+    if (dir.includes("s")) height = start.height + dy;
+    if (dir.includes("w")) { width = start.width - dx; left = start.left + dx; }
+    if (dir.includes("n")) { height = start.height - dy; top = start.top + dy; }
+    if (width < minW) { if (dir.includes("w")) left -= (minW - width); width = minW; }
+    if (height < minH) { if (dir.includes("n")) top -= (minH - height); height = minH; }
+    if (dir.includes("n") && top < pad) { height -= (pad - top); top = pad; }
+    if (dir.includes("w") && left < pad) { width -= (pad - left); left = pad; }
+    if (dir.includes("s") && top + height > ph - pad) height = Math.max(minH, ph - pad - top);
+    if (dir.includes("e") && left + width > pw - pad) width = Math.max(minW, pw - pad - left);
+    win.style.left = Math.round(left) + "px";
+    win.style.top = Math.round(top) + "px";
+    win.style.width = Math.round(width) + "px";
+    win.style.height = Math.round(height) + "px";
+  });
+
+  const stopResize = () => {
+    if (!rs) return;
+    rs = null;
+    document.body.classList.remove("cw-resizing");
+    panelSizes.cwFloatWidth = Math.round(win.offsetWidth);
+    panelSizes.cwFloatHeight = Math.round(win.offsetHeight);
+    saveUiPreferences();
+  };
+  document.addEventListener("mouseup", stopResize);
+  window.addEventListener("blur", stopResize);
 })();
 
 function toggleExportMenu(ev) {
@@ -5815,22 +6906,40 @@ let newDocDrafts = { primary: "", kakikudashi: "", english: "" };
 let newDocActiveTab = "primary";
 let editingInfoDocId = null;
 
-function buildFolderDatalistHtml(datalistId) {
-  const opts = getAllLibraryFolderPaths().map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
+function buildFolderDatalistHtml(datalistId, libId) {
+  const paths = libId ? getLibraryFolderPaths(libId) : getAllLibraryFolderPaths();
+  const opts = paths.map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
   return `<datalist id="${datalistId}">${opts}</datalist>`;
 }
 
-function openNewDocModal(prefillFolder) {
+function refreshFolderDatalist(datalistId, libSelectId) {
+  const dl = document.getElementById(datalistId);
+  const sel = document.getElementById(libSelectId);
+  if (!dl || !sel) return;
+  dl.innerHTML = getLibraryFolderPaths(sel.value).map(p => `<option value="${escapeHtml(p)}"></option>`).join("");
+}
+
+function buildLibraryPickerRowHtml(selectId, selectedLibId, datalistId) {
+  ensureLibrariesSchema();
+  return `
+      <label><strong>Library</strong></label>
+      <select id="${selectId}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;" onchange="refreshFolderDatalist('${datalistId}', '${selectId}')">${buildLibrarySelectOptionsHtml(selectedLibId)}</select>`;
+}
+
+function openNewDocModal(prefillFolder, prefillLibId) {
   if (!isScribe) return;
   newDocDrafts = { primary: "", kakikudashi: "", english: "" };
   newDocActiveTab = "primary";
   const activeDoc = getActiveDoc();
-  const initialFolder = typeof prefillFolder === "string" ? prefillFolder : (activeDoc && activeDoc.folder ? activeDoc.folder : "");
+  ensureLibrariesSchema();
+  const initialLibId = (prefillLibId && getLibraryById(prefillLibId)) ? prefillLibId : getContextLibraryId();
+  const initialFolder = typeof prefillFolder === "string" ? prefillFolder : (activeDoc && activeDoc.folder && getDocLibraryId(activeDoc) === initialLibId ? activeDoc.folder : "");
   document.getElementById("newDocModalBody").innerHTML = `
-    ${buildFolderDatalistHtml("nd_folder_list")}
+    ${buildFolderDatalistHtml("nd_folder_list", initialLibId)}
     <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;font-size:12.5px;">
       <label><strong>Title</strong></label>
       <input id="nd_title" type="text" placeholder="e.g. 上巻　序" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;">
+      ${buildLibraryPickerRowHtml("nd_lib", initialLibId, "nd_folder_list")}
       <label><strong>Folder</strong></label>
       <input id="nd_folder" list="nd_folder_list" type="text" value="${escapeHtml(initialFolder)}" placeholder="e.g. 日本霊異記 or 物語/伊勢物語 (leave blank for top level)" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;">
       <label><strong>Author / Date</strong></label>
@@ -5903,6 +7012,8 @@ function closeNewDocModal() {
 }
 
 async function importMarkdownFromNewDocModal() {
+  const libEl = document.getElementById("nd_lib");
+  if (libEl && getLibraryById(libEl.value)) libraryContextId = libEl.value;
   const folderEl = document.getElementById("nd_folder");
   const chosenFolder = folderEl ? normalizeFolderPath(folderEl.value || "") : "";
   closeNewDocModal();
@@ -5916,6 +7027,8 @@ function createNewDocFromModal() {
   if (ta) newDocDrafts[newDocActiveTab] = ta.value;
 
   const folder = normalizeFolderPath(document.getElementById("nd_folder").value || "");
+  const libSel = document.getElementById("nd_lib");
+  const libraryId = libSel && getLibraryById(libSel.value) ? libSel.value : getContextLibraryId();
   const title = (document.getElementById("nd_title").value || "").trim();
   const author = (document.getElementById("nd_author").value || "").trim();
   const primaryStyle = "kanbun";
@@ -5961,6 +7074,7 @@ function createNewDocFromModal() {
     orderIndex: state.corpus.length + 1,
     folder,
     collection: folder,
+    libraryId,
     title,
     author,
     primaryStyle,
@@ -5971,10 +7085,9 @@ function createNewDocFromModal() {
     paragraphs
   });
 
-  if (folder) {
-    ensureLibraryFolderRecorded(folder);
-    folder.split("/").forEach((_, idx, arr) => collapsedLibraryFolders.delete(arr.slice(0, idx + 1).join("/")));
-  }
+  if (folder) ensureLibraryFolderRecorded(folder, libraryId);
+  libraryContextId = libraryId;
+  expandLibraryPathTo(libraryId, folder);
 
   const existingIdx = state.corpus.findIndex(d => d.id === rawId);
   if (existingIdx >= 0) state.corpus[existingIdx] = newDoc;
@@ -6002,10 +7115,11 @@ function openEditDocInfoModal(targetId) {
   editingInfoDocId = doc.id;
   document.getElementById("editDocInfoTitle").textContent = `Edit Text Title & Info — ${doc.id}`;
   document.getElementById("editDocInfoBody").innerHTML = `
-    ${buildFolderDatalistHtml("ed_folder_list")}
+    ${buildFolderDatalistHtml("ed_folder_list", getDocLibraryId(doc))}
     <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:12.5px;">
       <label><strong>ID</strong></label>
       <div style="font-family:ui-monospace,SFMono-Regular,monospace;color:var(--ink-muted);padding:4px 2px;">${escapeHtml(doc.id)}</div>
+      ${buildLibraryPickerRowHtml("ed_lib", getDocLibraryId(doc), "ed_folder_list")}
       <label><strong>Folder</strong></label>
       <input id="ed_folder" list="ed_folder_list" type="text" value="${escapeHtml(doc.folder || '')}" placeholder="e.g. 日本霊異記 or 物語/伊勢物語 (leave blank for top level)" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;">
       <label><strong>Title</strong></label>
@@ -6077,8 +7191,11 @@ function saveEditDocInfoModal() {
     return;
   }
   const folder = normalizeFolderPath(document.getElementById("ed_folder").value || "");
-  const pathChanged = (doc.folder || "") !== folder || (doc.title || "") !== title;
+  const edLib = document.getElementById("ed_lib");
+  const libraryId = edLib && getLibraryById(edLib.value) ? edLib.value : getDocLibraryId(doc);
+  const pathChanged = (doc.folder || "") !== folder || (doc.title || "") !== title || (doc.libraryId || "") !== libraryId;
   if (doc.id === activeDocId) pushUndoSnapshot("Edit text info");
+  doc.libraryId = libraryId;
   doc.folder = folder;
   doc.collection = folder;
   doc.title = title;
@@ -6086,10 +7203,8 @@ function saveEditDocInfoModal() {
   doc.hasKakikudashi = document.getElementById("ed_has_kk").checked;
   doc._explicitHasKk = true;
   doc.metadata = (document.getElementById("ed_meta").value || "").trim();
-  if (folder) {
-    ensureLibraryFolderRecorded(folder);
-    folder.split("/").forEach((_, idx, arr) => collapsedLibraryFolders.delete(arr.slice(0, idx + 1).join("/")));
-  }
+  if (folder) ensureLibraryFolderRecorded(folder, libraryId);
+  expandLibraryPathTo(libraryId, folder);
   if (doc.id === activeDocId && !doc.hasKakikudashi && stageView === "kakikudashi") stageView = "primary";
 
   saveState(doc.id);
@@ -6108,6 +7223,45 @@ function saveEditDocInfoModal() {
 // ============================================================================
 // 11. BOOTSTRAP
 // ============================================================================
+
+// Replaces the in-memory library with one read from a vault folder (open vault / external changes)
+window.applyVaultStateToApp = function(newState) {
+  const prevActive = activeDocId;
+  let next = null;
+  try { next = parseStateJsonOrDefault(JSON.stringify(newState)); } catch (_) {}
+  if (!next) {
+    next = buildDefaultState();
+    if (newState && Array.isArray(newState.libraries) && newState.libraries.length) next.libraries = newState.libraries;
+  }
+  state = next;
+  ensureLibrariesSchema();
+  activeDocId = state.corpus.some(d => d.id === prevActive) ? prevActive : (state.corpus[0] ? state.corpus[0].id : null);
+  activeSelection = null;
+  if (typeof closeCompanionWindow === "function") closeCompanionWindow();
+  if (typeof sourceViewerState !== "undefined" && sourceViewerState.missingWitnessIds) sourceViewerState.missingWitnessIds.clear();
+  syncTopbarControls();
+  renderSidebar();
+  renderBanner();
+  renderPrimaryStage();
+  if (typeof refreshMissingWitnessStatus === "function") refreshMissingWitnessStatus(getActiveDoc());
+  if (typeof sourceViewerState !== "undefined" && sourceViewerState.open && typeof renderSourceViewerPane === "function") renderSourceViewerPane();
+  persistStateNow();
+};
+
+window.rescanVaultNow = async function() {
+  if (!window.CJWVault || !window.CJWVault.isReady()) return;
+  const btn = document.getElementById("ltVaultRescanBtn");
+  if (btn) btn.classList.add("is-spinning");
+  try {
+    const res = await window.CJWVault.rescan(true);
+    if (res && res.changed && typeof showToast === "function") showToast("Vault reloaded");
+  } catch (err) {
+    alert("Could not rescan the vault: " + ((err && err.message) || err));
+  } finally {
+    const b2 = document.getElementById("ltVaultRescanBtn");
+    if (b2) b2.classList.remove("is-spinning");
+  }
+};
 
 async function bootWorkbench() {
   if (nativeBridge.isAvailable) {
@@ -6159,8 +7313,16 @@ async function bootWorkbench() {
   renderSidebar();
   renderBanner();
   renderPrimaryStage();
+  if (IS_CW_POPOUT) {
+    cwPopoutBoot();
+    return;
+  }
   syncNativeWindowSubtitle();
   initStaticPanelResizers();
+  if (cwPopoutSupported()) {
+    document.body.classList.add("cw-can-popout");
+    if (windowMode === "float") setWindowMode("window", true);
+  }
 }
 
 function attachDragResizer(handleEl, opts) {

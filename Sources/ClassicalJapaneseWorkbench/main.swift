@@ -15,6 +15,17 @@ if let idx = args.firstIndex(of: "--generate-icns"), idx + 1 < args.count {
     }
 }
 
+// Release signing helpers for release.sh (see UpdateManager)
+if let idx = args.firstIndex(of: "--release-keygen"), idx + 1 < args.count {
+    exit(UpdateManager.cliKeygen(keyPath: args[idx + 1]))
+}
+if let idx = args.firstIndex(of: "--release-pubkey"), idx + 1 < args.count {
+    exit(UpdateManager.cliPublicKey(keyPath: args[idx + 1]))
+}
+if let idx = args.firstIndex(of: "--release-sign"), idx + 2 < args.count {
+    exit(UpdateManager.cliSign(keyPath: args[idx + 1], filePath: args[idx + 2]))
+}
+
 if args.contains("--self-test") {
     func selfTestCheck(_ cond: Bool, _ msg: String) {
         if !cond {

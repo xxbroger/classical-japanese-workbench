@@ -15,7 +15,10 @@ echo "==> Compiling native arm64 macOS executable ($EXEC_NAME)..."
 BUILD_TMP="$(mktemp -d)"
 trap 'rm -rf "$BUILD_TMP"' EXIT
 
+# Build for macOS 13 and later (without -target, swiftc targets the macOS version of the
+# Mac doing the build, and the app then refuses to open on any older macOS)
 swiftc \
+  -target arm64-apple-macos13.0 \
   -O \
   -swift-version 5 \
   -lz \

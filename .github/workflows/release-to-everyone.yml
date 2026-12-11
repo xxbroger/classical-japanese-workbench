@@ -1,0 +1,42 @@
+# Passes a test build on to everyone: marks the GitHub pre-release as a normal release, so every
+# copy of the app offers it (not only copies with "Receive Test Builds" turned on).
+# Run it from the source repo's Actions tab → "Release to everyone" → Run workflow.
+name: Release to everyone
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Test build to release, e.g. 1.1.7 (leave empty for the newest test build)'
+        required: false
+        default: ''
+      notes:
+        description: 'What changed, in a sentence or two for colleagues (optional; replaces the commit list)'
+        required: false
+        default: ''
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          WANT: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          REPO="$(python3 -c "import plistlib;print(plistlib.load(open('Resources/Info.plist','rb'))['CJWUpdateRepo'])")"
+          if [ -n "$WANT" ]; then
+            TAG="v${WANT#v}"
+          else
+            TAG="$(gh release list --repo "$REPO" --limit 50 --json tagName,isPrerelease \
+                   --jq '[.[] | select(.isPrerelease)] | .[0].tagName // empty')"
+            [ -n "$TAG" ] || { echo "::error::No test build to release"; exit 1; }
+          fi
+          V="${TAG#v}"
+          ARGS=(--prerelease=false --latest --title "Classical Japanese Workbench $V")
+          [ -n "$NOTES" ] && ARGS+=(--notes "$NOTES")
+          gh release edit "$TAG" --repo "$REPO" "${ARGS[@]}"
+          echo "Released $TAG to everyone: https://github.com/$REPO/releases/tag/$TAG"

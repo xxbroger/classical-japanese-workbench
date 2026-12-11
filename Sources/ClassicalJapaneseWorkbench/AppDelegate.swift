@@ -14,6 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.window?.makeKeyAndOrderFront(self)
         NSApp.activate(ignoringOtherApps: true)
 
+        // Updates from GitHub Releases: save everything first, then look for a new version
+        UpdateManager.shared.flushBeforeQuit = { [weak controller] done in
+            guard let controller = controller else { done(); return }
+            controller.flushWebStateForUpdate(completion: done)
+        }
+        UpdateManager.shared.checkInBackgroundIfDue()
+
         if !pendingOpenFileURLs.isEmpty {
             let queued = pendingOpenFileURLs
             pendingOpenFileURLs.removeAll()
@@ -67,6 +74,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         aboutItem.target = self
         appMenu.addItem(aboutItem)
+
+        let updateItem = NSMenuItem(
+            title: "Check for Updates…",
+            action: #selector(UpdateManager.checkForUpdatesFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        updateItem.target = UpdateManager.shared
+        appMenu.addItem(updateItem)
+
+        let testBuildsItem = NSMenuItem(
+            title: "Receive Test Builds",
+            action: #selector(UpdateManager.toggleTestBuildsFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        testBuildsItem.target = UpdateManager.shared
+        appMenu.addItem(testBuildsItem)
         appMenu.addItem(.separator())
 
         let settingsItem = NSMenuItem(

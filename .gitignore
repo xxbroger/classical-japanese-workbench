@@ -3,6 +3,10 @@
 .build/
 Classical Japanese Workbench.app/
 
+# Shareable package output (./package.sh)
+dist/
+.package-cache/
+
 # User Data & Attached Facsimiles
 Library Sources/
 training_corrections/
@@ -13,3 +17,6 @@ metom/model_repo/
 metom/models/
 metom/READY
 ndlkotenocr-lite/
+
+# Claude working files
+Claude outputs/

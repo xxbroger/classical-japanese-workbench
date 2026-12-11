@@ -1,0 +1,113 @@
+# Builds the Mac app on every push to main and publishes it as a TEST BUILD (a GitHub pre-release)
+# in the public releases repo. Only copies with "Receive Test Builds" turned on are offered it.
+# When a test build is good, run "Release to everyone" (release-to-everyone.yml).
+#
+# This is the small "core" build: the app without the bundled Python and OCR models. When it is
+# installed, the updater copies those over from the installed app (see UpdateManager.swift).
+# Version = <major.minor from Resources/Info.plist>.<run number>, e.g. 1.1.7.
+#
+# Secrets (set once by setup-github.sh):
+#   CJW_SIGNING_KEY  the private release key (~/.classical-japanese-workbench/release-signing-key)
+#   RELEASES_TOKEN   a token that may publish releases in the public releases repo
+name: Test build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'Resources/Package/**'
+      - '.github/workflows/release-to-everyone.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: test-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set the version number
+        id: ver
+        run: |
+          PB=/usr/libexec/PlistBuddy
+          PLIST=Resources/Info.plist
+          BASE="$($PB -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          MAJMIN="$(echo "$BASE" | cut -d. -f1-2)"
+          VERSION="$MAJMIN.$GITHUB_RUN_NUMBER"
+          RUNTIME="$($PB -c 'Print :CJWRuntimeVersion' "$PLIST" 2>/dev/null || echo 1)"
+          REPO="$($PB -c 'Print :CJWUpdateRepo' "$PLIST")"
+          $PB -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+          $PB -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$PLIST"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "runtime=$RUNTIME" >> "$GITHUB_OUTPUT"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+          echo "Building $VERSION (runtime r$RUNTIME) for $REPO"
+
+      - name: Compile and assemble the app (build.sh)
+        run: |
+          swiftc --version
+          bash build.sh
+
+      - name: Add the OCR worker scripts and sign
+        run: |
+          APP="Classical Japanese Workbench.app"
+          mkdir -p "$APP/Contents/Resources/metom"
+          cp metom/metom_worker.py metom/parseq_crop_worker.py "$APP/Contents/Resources/metom/"
+          codesign --force --sign - --timestamp=none "$APP"
+          codesign --verify --strict "$APP"
+
+      - name: Zip and sign the update
+        env:
+          CJW_SIGNING_KEY: ${{ secrets.CJW_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$CJW_SIGNING_KEY" ] || { echo "::error::The CJW_SIGNING_KEY secret is missing (run setup-github.sh)"; exit 1; }
+          APP="Classical Japanese Workbench.app"
+          BIN="$APP/Contents/MacOS/ClassicalJapaneseWorkbench"
+          ZIP="Classical-Japanese-Workbench-${{ steps.ver.outputs.version }}-mac-core-r${{ steps.ver.outputs.runtime }}.zip"
+          KEY="$RUNNER_TEMP/release-signing-key"
+          umask 077
+          printf '%s' "$CJW_SIGNING_KEY" > "$KEY"
+          PUB="$("$BIN" --release-pubkey "$KEY")"
+          PLIST_PUB="$(/usr/libexec/PlistBuddy -c 'Print :CJWUpdatePublicKey' Resources/Info.plist)"
+          [ "$PUB" = "$PLIST_PUB" ] || { rm -f "$KEY"; echo "::error::The signing key secret doesn't match CJWUpdatePublicKey in Info.plist"; exit 1; }
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+          "$BIN" --release-sign "$KEY" "$ZIP" > "$ZIP.sig"
+          rm -f "$KEY"
+          [ -s "$ZIP.sig" ]
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          ls -lh "$ZIP"
+
+      - name: Write release notes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          {
+            echo "Test build — made automatically from the latest changes."
+            echo
+            if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+              git log --no-merges --format='- %s' "$BEFORE..$GITHUB_SHA"
+            else
+              git log --no-merges -1 --format='- %s'
+            fi
+          } | grep -v '\[skip ci\]' > notes.md
+          cat notes.md
+
+      - name: Publish the test build
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::The RELEASES_TOKEN secret is missing (run setup-github.sh)"; exit 1; }
+          V="${{ steps.ver.outputs.version }}"
+          gh release create "v$V" "$ZIP" "$ZIP.sig" \
+            --repo "${{ steps.ver.outputs.repo }}" \
+            --prerelease \
+            --title "Classical Japanese Workbench $V (test build)" \
+            --notes-file notes.md

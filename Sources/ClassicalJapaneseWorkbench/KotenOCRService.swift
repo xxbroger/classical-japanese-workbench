@@ -201,7 +201,14 @@ final class KotenOCRService {
     }
 
     private func renderPDFPageToPNG(page: PDFPage, maxDimensionPx: CGFloat) -> Data? {
-        let bounds = page.bounds(for: .mediaBox)
+        let crop = page.bounds(for: .cropBox)
+        let box: PDFDisplayBox = (crop.width > 1 && crop.height > 1) ? .cropBox : .mediaBox
+        let raw = page.bounds(for: box)
+        let rot = ((page.rotation % 360) + 360) % 360
+        // Upright size (a /Rotate 90/270 page swaps width and height)
+        let bounds = (rot == 90 || rot == 270)
+            ? CGRect(x: 0, y: 0, width: raw.height, height: raw.width)
+            : CGRect(x: 0, y: 0, width: raw.width, height: raw.height)
         guard bounds.width > 0 && bounds.height > 0 else { return nil }
         let longest = max(bounds.width, bounds.height)
         let scale = min(3.0, maxDimensionPx / longest)
@@ -228,7 +235,12 @@ final class KotenOCRService {
             cg.setFillColor(NSColor.white.cgColor)
             cg.fill(CGRect(x: 0, y: 0, width: pixelW, height: pixelH))
             cg.scaleBy(x: scale, y: scale)
-            page.draw(with: .mediaBox, to: cg)
+            if let cgPage = page.pageRef {
+                let cgBox: CGPDFBox = (box == .cropBox) ? .cropBox : .mediaBox
+                cg.concatenate(cgPage.getDrawingTransform(cgBox, rect: bounds, rotate: 0, preserveAspectRatio: true))
+                cg.clip(to: cgPage.getBoxRect(cgBox))
+                cg.drawPDFPage(cgPage)
+            }
         }
         NSGraphicsContext.restoreGraphicsState()
 

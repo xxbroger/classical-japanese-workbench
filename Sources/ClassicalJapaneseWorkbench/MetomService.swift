@@ -456,8 +456,13 @@ final class MetomService {
         ctx.fill(CGRect(x: 0, y: 0, width: pxW, height: pxH))
         ctx.interpolationQuality = .high
         ctx.scaleBy(x: scale, y: scale)
-        ctx.concatenate(page.transform(for: box))
-        page.draw(with: box, to: ctx)
+        // Same upright rendering as the viewer (SourceLibraryManager), so Inspect crops line up on /Rotate pages
+        guard let cgPage = page.pageRef else { return nil }
+        let cgBox: CGPDFBox = (box == .cropBox) ? .cropBox : .mediaBox
+        let target = CGRect(x: 0, y: 0, width: displayW, height: displayH)
+        ctx.concatenate(cgPage.getDrawingTransform(cgBox, rect: target, rotate: 0, preserveAspectRatio: true))
+        ctx.clip(to: cgPage.getBoxRect(cgBox))
+        ctx.drawPDFPage(cgPage)
         return ctx.makeImage()
     }
 

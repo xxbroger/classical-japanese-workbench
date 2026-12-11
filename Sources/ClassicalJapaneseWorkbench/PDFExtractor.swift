@@ -128,8 +128,16 @@ enum PDFExtractor {
         ctx.fill(CGRect(x: 0, y: 0, width: pxW, height: pxH))
         ctx.interpolationQuality = .high
         ctx.scaleBy(x: scale, y: scale)
-        ctx.concatenate(page.transform(for: box))
-        page.draw(with: box, to: ctx)
+        // Draw through Core Graphics: getDrawingTransform maps the crop/media box (with its origin offset)
+        // and the page's own /Rotate into the upright output rect exactly once. (PDFPage.draw(with:to:)
+        // already applies the page transform itself, so concatenating transform(for:) first rotated
+        // /Rotate 90/270 pages twice — upside down, shifted, half blank.)
+        guard let cgPage = page.pageRef else { return nil }
+        let cgBox: CGPDFBox = (box == .cropBox) ? .cropBox : .mediaBox
+        let target = CGRect(x: 0, y: 0, width: displayW, height: displayH)
+        ctx.concatenate(cgPage.getDrawingTransform(cgBox, rect: target, rotate: 0, preserveAspectRatio: true))
+        ctx.clip(to: cgPage.getBoxRect(cgBox))
+        ctx.drawPDFPage(cgPage)
 
         guard let cgImage = ctx.makeImage() else { return nil }
         let jpegData = NSMutableData()

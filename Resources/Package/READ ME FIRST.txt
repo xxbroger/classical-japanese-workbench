@@ -1,0 +1,42 @@
+Classical Japanese Workbench — installation
+===========================================
+
+Two guides are included: "Quick Start.pdf" (two pages) and "Getting Started Guide.pdf"
+(step by step, with pictures).
+
+Requirements: a Mac with Apple Silicon (M1 or later), macOS 13 Ventura or newer.
+Everything the app needs, including offline OCR (NDL古典籍OCR-Lite and SakanaAI/Metom),
+is inside the app. Nothing else has to be installed.
+
+1. Drag "Classical Japanese Workbench" onto the Applications folder in this window.
+
+2. This copy isn't from the App Store or a registered Apple developer, so macOS blocks it
+   the first time. To allow it, open Terminal (Applications ▸ Utilities ▸ Terminal),
+   paste this line and press Return:
+
+       xattr -dr com.apple.quarantine "/Applications/Classical Japanese Workbench.app"
+
+   (This removes the "downloaded from the internet" flag from the app and the OCR
+   components inside it. Without it, the app may open but the OCR tools can be blocked.)
+
+3. Open the app from Applications.
+
+Your data
+---------
+- Your library, settings and backups are stored on your own Mac in
+  ~/Library/Application Support/ClassicalJapaneseWorkbench
+- Optionally, keep the whole library as ordinary files in a folder you choose:
+  Settings ▸ Library Vault ▸ Open or Create Vault…
+- AI features need your own API key (Settings ▸ AI). Keys are kept in your Mac's Keychain.
+- Dictionaries are not included; add your own in the Dictionary panel.
+
+Updating
+--------
+Replace the app in Applications with the new version (then repeat step 2).
+Your library and settings are kept.
+
+Credits
+-------
+NDL古典籍OCR-Lite © National Diet Library (NDL Lab), CC BY 4.0 — see the licence files
+inside the app (Contents/Resources/ndlkotenocr-lite).
+SakanaAI/Metom — Apache License 2.0.

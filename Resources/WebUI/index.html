@@ -242,14 +242,23 @@
           <div class="cw-title">
             <span id="cwTitleText">Sentence Editor</span>
             <button type="button" class="cw-btn active" onclick="addFootnoteForActiveSentence()" title="Add a numbered footnote to the Editorial Notes panel">+ Note</button>
+            <span class="cw-nav">
+              <button type="button" class="cw-btn" id="cwPrevBtn" onclick="stepCompanionSentence(-1)" title="Previous sentence (⌥⌘↑)">‹ Prev</button>
+              <span class="cw-pos" id="cwPosLabel"></span>
+              <button type="button" class="cw-btn" id="cwNextBtn" onclick="stepCompanionSentence(1)" title="Next sentence (⌥⌘↓)">Next ›</button>
+            </span>
           </div>
           <div class="cw-controls">
+            <div class="cw-layer-toggles" id="cwLayerToggles" title="Layers shown for this text"></div>
             <button type="button" class="cw-btn" onclick="adjustEditFontSize(-1.5)" title="Decrease editor text size">A−</button>
             <button type="button" class="cw-btn" onclick="adjustEditFontSize(1.5)" title="Increase editor text size">A+</button>
             <button type="button" class="cw-btn active" id="winMode_float" onclick="setWindowMode('float')" title="Floating draggable window">Float</button>
             <button type="button" class="cw-btn" id="winMode_bottom" onclick="setWindowMode('bottom')" title="Dock at bottom">Bottom</button>
             <button type="button" class="cw-btn" id="winMode_left" onclick="setWindowMode('left')" title="Dock on left">Left</button>
-            <button type="button" class="cw-btn" onclick="closeCompanionWindow()" title="Close window (Esc)">✕</button>
+            <button type="button" class="cw-btn cw-popout-btn" id="winMode_window" onclick="setWindowMode('window')" title="Open the editor in its own window (put it beside the text, or on another screen)">⧉ Window</button>
+            <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('bottom')" title="Put the editor back into the main window, below the text">Dock Bottom</button>
+            <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('left')" title="Put the editor back into the main window, left of the text">Dock Left</button>
+            <button type="button" class="cw-btn cw-close-btn" onclick="closeCompanionWindow()" title="Close window (Esc)">✕</button>
           </div>
         </div>
         <div class="cw-body" id="cwBody"></div>
@@ -466,6 +475,7 @@
   </div>
 </div>
 
+<script src="./vault-native.js"></script>
 <script src="./seed-corpus.js"></script>
 <script src="./export.js"></script>
 <script src="./dictionary.js"></script>

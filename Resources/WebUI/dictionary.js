@@ -866,7 +866,7 @@ function renderDictionaryPanel(loadingMsg) {
             <button type="button" class="btn btn-sm" onclick="dictRemoveFolderAction('${escapeHtml(f).replace(/'/g, "\\'")}')">Remove</button>
           </div>
         `).join("")
-      : `<div class="dict-status-msg" style="padding:10px 4px;">No external dictionary folders linked yet. Click <strong>+ Add Dictionary Folder…</strong> to link a folder of `.mdx`/`.mdd` files (read-only).</div>`;
+      : `<div class="dict-status-msg" style="padding:10px 4px;">No external dictionary folders linked yet. Click <strong>+ Add Dictionary Folder…</strong> to link a folder of <code>.mdx</code>/<code>.mdd</code> files (read-only).</div>`;
 
     const dictRows = dictState.dictionaries.length
       ? dictState.dictionaries.map((d, idx) => `
@@ -883,7 +883,7 @@ function renderDictionaryPanel(loadingMsg) {
             </div>
           </div>
         `).join("")
-      : `<div class="dict-status-msg">No `.mdx` dictionaries found yet.</div>`;
+      : `<div class="dict-status-msg">No <code>.mdx</code> dictionaries found yet.</div>`;
 
     body.innerHTML = `
       <div class="dict-mgr-wrap">

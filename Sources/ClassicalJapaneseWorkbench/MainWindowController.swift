@@ -56,6 +56,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
     private let sourceQueue = DispatchQueue(label: "edu.berkeley.local.ClassicalJapaneseWorkbench.sources", qos: .userInitiated)
     private var activeAITasks: [UUID: Task<Void, Never>] = [:]
     private var sourcePopoutController: SourcePopoutWindowController?
+    private var editorPopout: EditorPopoutWindowController?
+    private var editorPopoutStateJSON: String?
+    private var editorPopoutFocus: [String: Any]?
 
     init() {
         let screenRect = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -156,6 +159,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         let exportJs = try String(contentsOf: webUIDir.appendingPathComponent("export.js"), encoding: .utf8)
         let dictJs = try String(contentsOf: webUIDir.appendingPathComponent("dictionary.js"), encoding: .utf8)
         let aiAgentJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-agent.js"), encoding: .utf8)
+        let vaultJs = (try? String(contentsOf: webUIDir.appendingPathComponent("vault-native.js"), encoding: .utf8)) ?? ""
         let sourcesJsURL = webUIDir.appendingPathComponent("sources.js")
         let sourcesJs = (try? String(contentsOf: sourcesJsURL, encoding: .utf8)) ?? ""
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
@@ -163,6 +167,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         html = html.replacingOccurrences(
             of: "<link rel=\"stylesheet\" href=\"./styles.css\">",
             with: "<style>\n\(css)\n</style>"
+        )
+        html = html.replacingOccurrences(
+            of: "<script src=\"./vault-native.js\"></script>",
+            with: "<script>\n\(vaultJs)\n</script>"
         )
         html = html.replacingOccurrences(
             of: "<script src=\"./seed-corpus.js\"></script>",
@@ -209,6 +217,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
     func windowWillClose(_ notification: Notification) {
         sourcePopoutController?.close()
         sourcePopoutController = nil
+        editorPopout?.onClosed = nil
+        editorPopout?.close()
+        editorPopout = nil
         MetomService.shared.shutdown()
         ParseqCropService.shared.shutdown()
         StorageManager.shared.flushPendingWrites()
@@ -303,8 +314,46 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
             replyHandler(nil, "Invalid message format")
             return
         }
+        handleWorkbenchAction(action: action, body: body, replyHandler: replyHandler)
+    }
+
+    /// Handles one `workbench` bridge action. The separate Sentence Editor window's actions also
+    /// come here (through `handleEditorPopoutAction`), except those that touch saving or the window.
+    func handleWorkbenchAction(action: String, body: [String: Any], replyHandler: @escaping (Any?, String?) -> Void) {
+        // Library vault (folder-backed library): safe, vault-scoped file operations
+        if action.hasPrefix("vault") {
+            VaultManager.shared.handle(action: action, body: body, presentingWindow: window, replyHandler: replyHandler)
+            return
+        }
 
         switch action {
+        case "cwPopoutOpen":
+            openEditorPopout(stateJson: body["stateJson"] as? String, focus: body["focus"] as? [String: Any])
+            replyHandler(["ok": true], nil)
+
+        case "cwPopoutFocus":
+            if let focus = body["focus"] as? [String: Any] {
+                editorPopoutFocus = focus
+                editorPopout?.setDocTitle(focus["docTitle"] as? String)
+                editorPopout?.callJS("__cwPopoutFocus", payload: focus)
+            }
+            replyHandler(["ok": true, "isOpen": editorPopout != nil], nil)
+
+        case "cwPopoutClose":
+            replyHandler(["ok": true], nil)
+            DispatchQueue.main.async { [weak self] in
+                self?.editorPopout?.close()
+            }
+
+        case "cwPopoutPushDoc":
+            if var focus = editorPopoutFocus, (focus["docId"] as? String) == (body["docId"] as? String) {
+                focus["docJson"] = body["docJson"]
+                focus["kunJson"] = body["kunJson"]
+                editorPopoutFocus = focus
+            }
+            editorPopout?.callJS("__cwPopoutReceiveDoc", payload: body)
+            replyHandler(["ok": true], nil)
+
         case "loadBootData":
             let payload = StorageManager.shared.loadBootPayload()
             replyHandler(payload, nil)
@@ -1113,6 +1162,132 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
     }
 
     // MARK: - Native Menu Bar Actions -> Workbench JS Commands
+
+    /// Saves everything (including a pending vault write) before the app quits for an update
+    func flushWebStateForUpdate(completion: @escaping () -> Void) {
+        guard isPageLoaded else { completion(); return }
+        let js = """
+        try { if (typeof flushLocalStateSaveNow === "function") flushLocalStateSaveNow(); } catch (e) {}
+        try { if (window.CJWVault && window.CJWVault.isActive()) { await window.CJWVault.flushNow(); } } catch (e) {}
+        return true;
+        """
+        webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { _ in
+            completion()
+        }
+    }
+
+    // MARK: - Sentence Editor in its own window
+
+    private func openEditorPopout(stateJson: String?, focus: [String: Any]?) {
+        editorPopoutStateJSON = stateJson
+        editorPopoutFocus = focus
+        if let pop = editorPopout {
+            pop.setDocTitle(focus?["docTitle"] as? String)
+            if let focus = focus { pop.callJS("__cwPopoutFocus", payload: focus) }
+            pop.showWindow(self)
+            pop.window?.makeKeyAndOrderFront(self)
+            return
+        }
+        guard let webUIDir = Self.resolveWebUIDirectory(),
+              let html = try? Self.assembleBundledHTML(from: webUIDir) else { return }
+        let pop = EditorPopoutWindowController(html: html, nextTo: window)
+        pop.setDocTitle(focus?["docTitle"] as? String)
+        pop.onAction = { [weak self] action, body, reply in
+            guard let self = self else { reply(nil, "Main window closed"); return }
+            self.handleEditorPopoutAction(action: action, body: body, replyHandler: reply)
+        }
+        pop.onClosed = { [weak self] in
+            guard let self = self else { return }
+            self.editorPopout = nil
+            self.editorPopoutStateJSON = nil
+            self.runJS("if (window.__cwPopoutClosed) window.__cwPopoutClosed();")
+        }
+        editorPopout = pop
+        pop.showWindow(self)
+        pop.window?.makeKeyAndOrderFront(self)
+    }
+
+    private func callMainJS(_ fn: String, payload: Any) {
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        runJS("if (window.\(fn)) window.\(fn)(\(json));")
+    }
+
+    /// Bridge actions from the editor window. It never saves or touches the vault itself:
+    /// edits are handed to the main window, which saves them.
+    func handleEditorPopoutAction(action: String, body: [String: Any], replyHandler: @escaping (Any?, String?) -> Void) {
+        switch action {
+        case "loadBootData":
+            var payload = StorageManager.shared.loadBootPayload()
+            if let s = editorPopoutStateJSON, !s.isEmpty {
+                payload["stateJson"] = s
+                payload["stateFileExists"] = true
+            }
+            replyHandler(payload, nil)
+
+        case "cwPopoutReady":
+            replyHandler(["focus": editorPopoutFocus ?? [String: Any]()], nil)
+
+        case "cwPopoutDocChanged":
+            callMainJS("__cwApplyFromPopout", payload: [
+                "docId": body["docId"] ?? "",
+                "docJson": body["docJson"] ?? "",
+                "kunJson": body["kunJson"] ?? ""
+            ] as [String: Any])
+            if var focus = editorPopoutFocus, (focus["docId"] as? String) == (body["docId"] as? String) {
+                focus["docJson"] = body["docJson"]
+                focus["kunJson"] = body["kunJson"]
+                editorPopoutFocus = focus
+            }
+            replyHandler(["ok": true], nil)
+
+        case "cwPopoutFocusChanged":
+            if var focus = editorPopoutFocus {
+                focus["paraId"] = body["paraId"]
+                focus["idx"] = body["idx"]
+                editorPopoutFocus = focus
+            }
+            editorPopout?.setDocTitle(body["docTitle"] as? String)
+            callMainJS("__cwPopoutFocusChanged", payload: [
+                "docId": body["docId"] ?? "",
+                "paraId": body["paraId"] ?? "",
+                "idx": body["idx"] ?? 0
+            ] as [String: Any])
+            replyHandler(["ok": true], nil)
+
+        case "cwPopoutDock":
+            // Back into the main window, docked below or left of the text
+            let mode = (body["mode"] as? String) == "left" ? "left" : "bottom"
+            callMainJS("__cwPopoutDockTo", payload: [mode] as [Any])
+            replyHandler(["ok": true], nil)
+            DispatchQueue.main.async { [weak self] in
+                self?.editorPopout?.close()
+                self?.window?.makeKeyAndOrderFront(nil)
+            }
+
+        case "savePrefs":
+            if let json = body["json"] as? String {
+                callMainJS("__cwApplyPrefsFromPopout", payload: [json] as [Any])
+            }
+            replyHandler(["ok": true], nil)
+
+        case "saveState", "updateWindowSubtitle", "startWindowDrag", "zoomWindow",
+             "backupCorruptState", "createPreImportBackup":
+            replyHandler(["ok": true], nil)
+
+        default:
+            if action.hasPrefix("vault") {
+                replyHandler(["active": false, "path": "", "name": "", "exists": false, "pending": ""], nil)
+                return
+            }
+            if action.hasPrefix("cwPopout") {
+                replyHandler(nil, "Not available in the editor window")
+                return
+            }
+            handleWorkbenchAction(action: action, body: body, replyHandler: replyHandler)
+        }
+    }
 
     private func runJS(_ script: String) {
         guard isPageLoaded else { return }
