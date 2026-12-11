@@ -18,6 +18,9 @@ on:
       - '**.md'
       - 'Resources/Package/**'
       - '.github/workflows/release-to-everyone.yml'
+      - 'release.sh'
+      - 'package.sh'
+      - 'setup-github.sh'
   workflow_dispatch:
 
 concurrency:

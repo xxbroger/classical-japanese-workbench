@@ -32,7 +32,7 @@ jobs:
             TAG="v${WANT#v}"
           else
             TAG="$(gh release list --repo "$REPO" --limit 50 --json tagName,isPrerelease \
-                   --jq '[.[] | select(.isPrerelease)] | .[0].tagName // empty')"
+                   --jq '[.[] | select(.isPrerelease and (.tagName | startswith("v")))] | .[0].tagName // empty')"
             [ -n "$TAG" ] || { echo "::error::No test build to release"; exit 1; }
           fi
           V="${TAG#v}"

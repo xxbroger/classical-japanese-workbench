@@ -66,7 +66,7 @@ newer "$VERSION" "$CURRENT" || [[ "$VERSION" == "$CURRENT" ]] || die "Version $V
 
 # Must also be newer than every release already published (test builds included)
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && gh repo view "$REPO" >/dev/null 2>&1; then
-  LATEST_TAG="$(gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null | sed 's/^v//' | sort -V | tail -1)"
+  LATEST_TAG="$(gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null | grep -E '^v[0-9]' | sed 's/^v//' | sort -V | tail -1)"
   if [[ -n "$LATEST_TAG" ]] && ! newer "$VERSION" "$LATEST_TAG"; then
     die "Version $LATEST_TAG is already published. Use a higher number (e.g. the next minor version)."
   fi
