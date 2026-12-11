@@ -36,10 +36,14 @@ final class MetomService {
         let homeDir = fm.homeDirectoryForCurrentUser
         candidates.append(homeDir.appendingPathComponent("Classical Japanese Workbench Local/metom", isDirectory: true))
 
-        for dir in candidates {
-            if fm.fileExists(atPath: dir.appendingPathComponent("metom_worker.py").path) {
-                return dir.standardizedFileURL
-            }
+        // Prefer a folder where Metom is fully set up. An app updated with a small test build carries
+        // the worker scripts but may borrow the model from the project folder.
+        let withWorker = candidates.filter { fm.fileExists(atPath: $0.appendingPathComponent("metom_worker.py").path) }
+        if let ready = withWorker.first(where: { isModelReady(in: $0) }) {
+            return ready.standardizedFileURL
+        }
+        if let first = withWorker.first {
+            return first.standardizedFileURL
         }
         return candidates[0]
     }
