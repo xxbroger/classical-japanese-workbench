@@ -88,6 +88,10 @@ case, give the user the file and have them commit it.
 - The releases repo's front page is `README.md` + Japanese `README.ja.md` (downloads for both apps, features,
   shortcuts, how to cite, licence). Its Mac install steps mirror `Resources/Package/READ ME FIRST.txt`: change
   them together. The Windows repo's `CLAUDE.md` ("Sharing") says how they're edited.
+- The guides `Resources/Package/Quick Start.pdf` and `Getting Started Guide.pdf` (sources and rebuild steps in
+  the `… source/` folders next to them) are also published on the releases repo as `guides/Mac-Quick-Start.pdf` and
+  `guides/Mac-Getting-Started-Guide.pdf`, linked from both READMEs under "Guides". After changing a guide, upload
+  the new PDF there too (`gh api -X PUT repos/…/contents/guides/<file>` with the current `sha`).
 - Licence and credits: the user stays anonymous; the copyright holder is "the author of Classical Japanese
   Workbench" (never a personal name). `Resources/WebUI/LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` are identical
   to the Windows repo's `src/` copies and the releases repo's `LICENSE` / `THIRD-PARTY-NOTICES.txt`; the app menu's
