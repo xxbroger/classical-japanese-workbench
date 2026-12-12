@@ -3660,6 +3660,17 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); stepCompanionSentence(-1); }
 });
 
+// Sentence Editor window: ← / → go to the previous / next sentence (when not typing in a field)
+document.addEventListener("keydown", (e) => {
+  if (!IS_CW_POPOUT || !activeSelection || e.defaultPrevented) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  e.preventDefault();
+  stepCompanionSentence(e.key === "ArrowRight" ? 1 : -1);
+});
+
 // ---- Sentence Editor in its own window (Mac app) ------------------------------------
 // The editor window is a second copy of the app showing only the editor. It gets the
 // current library from this window, sends every edit back here (this window saves), and
@@ -5791,7 +5802,7 @@ function renderSidebarSettingsMenu() {
     <div class="settings-pop-row">
       <span class="settings-pop-label">Editor Dock</span>
       <div class="settings-pop-seg">
-        <button type="button" class="${windowMode === 'float' ? 'active' : ''}" onclick="setWindowMode('float'); renderSidebarSettingsMenu();">Float</button>
+        <button type="button" class="${windowMode === 'float' || windowMode === 'window' ? 'active' : ''}" onclick="setWindowMode('float'); renderSidebarSettingsMenu();">${cwPopoutSupported() ? "Window" : "Float"}</button>
         <button type="button" class="${windowMode === 'bottom' ? 'active' : ''}" onclick="setWindowMode('bottom'); renderSidebarSettingsMenu();">Bottom</button>
         <button type="button" class="${windowMode === 'left' ? 'active' : ''}" onclick="setWindowMode('left'); renderSidebarSettingsMenu();">Left</button>
       </div>
@@ -5933,10 +5944,10 @@ function renderSettingsModalBody() {
       <div class="settings-card-row">
         <div>
           <strong>Sentence Editor Placement</strong>
-          <div class="settings-card-sub">Floating window or docked split pane</div>
+          <div class="settings-card-sub">${cwPopoutSupported() ? "Its own window, or docked in this window" : "Floating window or docked split pane"}</div>
         </div>
         <div class="seg-control">
-          <button type="button" class="${windowMode === 'float' ? 'active' : ''}" onclick="setWindowMode('float'); renderSettingsModalBody();">Float</button>
+          <button type="button" class="${windowMode === 'float' || windowMode === 'window' ? 'active' : ''}" onclick="setWindowMode('float'); renderSettingsModalBody();">${cwPopoutSupported() ? "Window" : "Float"}</button>
           <button type="button" class="${windowMode === 'bottom' ? 'active' : ''}" onclick="setWindowMode('bottom'); renderSettingsModalBody();">Bottom</button>
           <button type="button" class="${windowMode === 'left' ? 'active' : ''}" onclick="setWindowMode('left'); renderSettingsModalBody();">Left</button>
         </div>
