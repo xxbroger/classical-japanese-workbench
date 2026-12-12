@@ -13,6 +13,7 @@
 #        Classical-Japanese-Workbench-<version>.dmg          for new users
 #        Classical-Japanese-Workbench-<version>-mac.zip      what the app downloads to update itself
 #        Classical-Japanese-Workbench-<version>-mac.zip.sig  its signature (the app refuses anything unsigned)
+#      and copies the disk image to the "mac-latest" release, the permanent link on the front page
 #
 # Copies of the app that have the updater check the release repo when they start and offer
 # "Update and Restart". The repo is set in Resources/Info.plist (CJWUpdateRepo).
@@ -166,6 +167,29 @@ gh release create "v$VERSION" "$DMG" "$ZIP" "$SIG" \
   --notes "$NOTES"
 
 printf '\n==> Published: https://github.com/%s/releases/tag/v%s\n' "$REPO" "$VERSION"
+
+# Permanent download link for new Mac users (the front page links to it): a fixed-name copy of this
+# disk image in the release tagged "mac-latest". It has no update zip, so the app's updater skips it.
+# Test builds released with "Release to everyone" carry no disk image: this link keeps the last full
+# release's installer, and the app updates itself after installing.
+LINK_TAG=mac-latest
+FIXED_DMG="$DIST/Classical-Japanese-Workbench-mac.dmg"
+cp "$DMG" "$FIXED_DMG"
+LINK_NOTES="Permanent download link for Mac: always the newest installer, currently **$VERSION**.
+
+https://github.com/$REPO/releases/download/$LINK_TAG/Classical-Japanese-Workbench-mac.dmg
+
+After installing, the app updates itself to the newest version. Installation steps: see the [front page](https://github.com/$REPO#installing-on-a-mac)."
+if gh release view "$LINK_TAG" --repo "$REPO" >/dev/null 2>&1; then
+  gh release edit "$LINK_TAG" --repo "$REPO" --prerelease=false --latest=false \
+    --title "Mac — download the newest version" --notes "$LINK_NOTES"
+else
+  gh release create "$LINK_TAG" --repo "$REPO" --target main --latest=false \
+    --title "Mac — download the newest version" --notes "$LINK_NOTES"
+fi
+gh release upload "$LINK_TAG" "$FIXED_DMG" --repo "$REPO" --clobber
+rm -f "$FIXED_DMG"
+echo "    Permanent Mac download link: https://github.com/$REPO/releases/download/$LINK_TAG/Classical-Japanese-Workbench-mac.dmg"
 echo "    Copies with the updater will offer this version the next time they start (or via Check for Updates…)."
 
 # Keep the source repo's version number in step ([skip ci]: no test build for this commit)

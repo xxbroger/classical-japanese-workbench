@@ -78,6 +78,13 @@ case, give the user the file and have them commit it.
   `…-windows-setup.exe` + `.sig`, signed with the same key. Mac scripts and the Mac updater ignore them; never
   edit or delete them from here. The release tagged `windows-latest` is the Windows permanent download link
   (refreshed by the Windows repo's "release to everyone"); leave it alone too.
+- The release tagged `mac-latest` is the Mac permanent download link: one asset,
+  `Classical-Japanese-Workbench-mac.dmg`, a fixed-name copy of the newest full release's disk image, never marked
+  Latest. `release.sh` refreshes it. Core test builds released with "Release to everyone" have no disk image, so the
+  link keeps the last full installer and the app updates itself after installing. It has no update zip, so the Mac
+  updater skips it; `release.sh`'s version check and `release-to-everyone.yml` only read `v<number>` tags. The front
+  page links both permanent links and tells people not to pick from the Releases list (GitHub can't pin releases;
+  the list is by date, so test builds land on top).
 - The releases repo's front page is `README.md` + Japanese `README.ja.md` (downloads for both apps, features,
   shortcuts, how to cite, licence). Its Mac install steps mirror `Resources/Package/READ ME FIRST.txt`: change
   them together. The Windows repo's `CLAUDE.md` ("Sharing") says how they're edited.
