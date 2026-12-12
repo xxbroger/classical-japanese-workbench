@@ -76,7 +76,17 @@ case, give the user the file and have them commit it.
   repo's `desktop/` tests (`npm.cmd test`, Windows only) check the Windows side.
 - The releases repo is shared. Windows releases are tagged `windows-v<version>` and carry
   `…-windows-setup.exe` + `.sig`, signed with the same key. Mac scripts and the Mac updater ignore them; never
-  edit or delete them from here.
+  edit or delete them from here. The release tagged `windows-latest` is the Windows permanent download link
+  (refreshed by the Windows repo's "release to everyone"); leave it alone too.
+- The releases repo's front page is `README.md` + Japanese `README.ja.md` (downloads for both apps, features,
+  shortcuts, how to cite, licence). Its Mac install steps mirror `Resources/Package/READ ME FIRST.txt`: change
+  them together. The Windows repo's `CLAUDE.md` ("Sharing") says how they're edited.
+- Licence and credits: the user stays anonymous; the copyright holder is "the author of Classical Japanese
+  Workbench" (never a personal name). `Resources/WebUI/LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` are identical
+  to the Windows repo's `src/` copies and the releases repo's `LICENSE` / `THIRD-PARTY-NOTICES.txt`; the app menu's
+  **License and Credits** opens them. The copyright line is also in `Info.plist` (`NSHumanReadableCopyright`,
+  shown in About) and `READ ME FIRST.txt`. If a bundled component changes (Python packages in `package.sh`,
+  models), update the notices in all three places.
 
 ## Never
 
