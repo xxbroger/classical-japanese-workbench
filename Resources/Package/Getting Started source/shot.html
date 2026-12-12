@@ -1,0 +1,188 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!--
+  Screenshot harness for the Getting Started Guide.
+  Loads the real interface (Resources/WebUI/index.html) in an iframe with a stand-in for the
+  Mac app's native bridge, sets up one scene, and adds red numbered markers.
+  Usage (serve Resources/ over http): shot.html?s=<scene>&crop=x,y,w,h
+  See build.sh in this folder.
+-->
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#fff}
+#wrap{position:absolute;left:0;top:0;width:1440px;height:900px}
+iframe{border:0;width:1440px;height:900px;display:block}
+.b{position:absolute;width:46px;height:46px;border-radius:50%;background:#c0392b;color:#fff;font:700 26px/46px -apple-system,Helvetica,Arial;text-align:center;box-shadow:0 0 0 4px #fff,0 3px 10px rgba(0,0,0,.35);z-index:9}
+.r{position:absolute;border:4px solid #c0392b;border-radius:10px;z-index:8;pointer-events:none}
+</style></head><body>
+<div id="wrap"><iframe id="f"></iframe></div>
+<script>
+const P = new URLSearchParams(location.search);
+const SCENE = P.get("s") || "main";
+const CROP = (P.get("crop") || "").split(",").map(Number);
+const wrap = document.getElementById("wrap"), f = document.getElementById("f");
+if (CROP.length === 4) { wrap.style.left = -CROP[0] + "px"; wrap.style.top = -CROP[1] + "px"; }
+const ox = () => (CROP.length === 4 ? CROP[0] : 0), oy = () => (CROP.length === 4 ? CROP[1] : 0);
+
+// Sample data shown in the pictures (all made up for the guide)
+const SAMPLE_PROVIDERS = [
+  { id: "gemini", name: "Google Gemini", requiresKey: true, hasKey: true, maskedKey: "AIza…7Q4c", selectedModel: "gemini-3.6-flash" },
+  { id: "antigravity", name: "Google Antigravity (Local agy CLI)", isLocalCli: true, cliCommand: "agy", cliAvailable: false, cliBridgeConnected: true, selectedModel: "" },
+  { id: "claude-code", name: "Claude Code (Local claude CLI)", isLocalCli: true, cliCommand: "claude", cliAvailable: true, cliBridgeConnected: true, cliDetectedPath: "~/.local/bin/claude", selectedModel: "" },
+  { id: "anthropic", name: "Anthropic Claude", requiresKey: true, hasKey: false, selectedModel: "" },
+  { id: "openai", name: "OpenAI", requiresKey: true, hasKey: false, selectedModel: "" },
+  { id: "openrouter", name: "OpenRouter", requiresKey: true, hasKey: false, selectedModel: "" },
+  { id: "deepseek", name: "DeepSeek", requiresKey: true, hasKey: false, selectedModel: "" },
+  { id: "grok", name: "xAI Grok", requiresKey: true, hasKey: false, selectedModel: "" },
+  { id: "custom", name: "Custom / Ollama (OpenAI-Compatible)", requiresKey: false, hasKey: false, selectedModel: "" }
+];
+const SAMPLE_DICTS = [
+  { id: "d1", name: "日本国語大辞典 (sample)", enabled: true }, { id: "d2", name: "仏教語大辞典 (sample)", enabled: true },
+  { id: "d3", name: "古語辞典 (sample)", enabled: true }, { id: "d4", name: "漢字源 (sample)", enabled: false }
+];
+
+const SAMPLE_ENTRY = '<div style="font-family:Hiragino Mincho ProN,serif;line-height:1.7"><b style="font-size:1.3em">いん‐が【因果】</b><br>〔名〕（仏語）①原因と結果。善い行いには善い結果が、悪い行いには悪い結果が生じるという道理。②前世の悪業の報い。<br><span style="color:#888">— sample entry made for this guide —</span></div>';
+
+// A made-up manuscript page for the attachments pictures
+function samplePage() {
+  const c = document.createElement("canvas"); c.width = 1000; c.height = 1400;
+  const g = c.getContext("2d");
+  g.fillStyle = "#e9dcc0"; g.fillRect(0, 0, 1000, 1400);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(120,90,40,${Math.random() * 0.06})`; g.fillRect(Math.random() * 1000, Math.random() * 1400, 2 + Math.random() * 6, 1 + Math.random() * 3); }
+  g.strokeStyle = "rgba(90,60,20,.35)"; g.lineWidth = 3; g.strokeRect(70, 90, 860, 1220);
+  const cols = ["原夫内經外書傳於日本而興始代凡有二時", "皆自百濟國浮來之輕嶋豐明宮御宇譽田天", "皇代外書來之磯城嶋金刺宮御宇欽明天皇", "代內典來也然乃學外之者誹於佛法讀內之", "者輕於外典愚癡之類懷於迷執匪信於罪福", "深智之儔覯於內外信恐因果唯代代天皇或", "登高山頂起悲心或住雨漏殿撫于庶民"];
+  g.fillStyle = "#2a1d10"; g.textBaseline = "top";
+  cols.forEach((col, ci) => {
+    const x = 820 - ci * 112;
+    [...col].forEach((ch, i) => {
+      g.save(); g.translate(x + (Math.random() - .5) * 6, 130 + i * 62); g.rotate((Math.random() - .5) * 0.08);
+      g.font = `${52 + Math.random() * 6}px "Klee", "YuKyokasho", "Hiragino Mincho ProN", serif`;
+      g.fillText(ch, 0, 0); g.restore();
+    });
+  });
+  return c.toDataURL("image/jpeg", 0.85);
+}
+let SAMPLE_PAGE = "";
+
+function stubResponse(m) {
+  const a = m.action;
+  if (a === "aiGetConfig") return { activeProvider: "gemini", providers: SAMPLE_PROVIDERS, autoAllowEdits: false };
+  if (a === "metomStatus" || a === "kotenOcrStatus") return { installed: true, ready: true, available: true, parseq: { v3Available: false, ndlBaseAvailable: true } };
+  if (a === "dictList" || a === "dictReload") return { dictionaries: SAMPLE_DICTS.map((d, i) => Object.assign({ entries: [254000, 46000, 38000, 21000][i], hasMdd: i < 2, hasCss: true }, d)), folders: ["/Users/you/Documents/Dictionaries"] };
+  if (a === "dictLookup") return { results: [
+    { dictId: "d1", dictName: "日本国語大辞典 (sample)", entries: [{ headword: "因果", html: SAMPLE_ENTRY }] },
+    { dictId: "d2", dictName: "仏教語大辞典 (sample)", entries: [{ headword: "因果", html: SAMPLE_ENTRY }] } ] };
+  if (a === "metomInspectCrop") return { engine: "metom", candidates: [
+    { char: "經", prob: 0.912, codepoint: "U+7D93" }, { char: "経", prob: 0.041, codepoint: "U+7D4C" },
+    { char: "緑", prob: 0.017, codepoint: "U+7DD1" }, { char: "給", prob: 0.009, codepoint: "U+7D66" }, { char: "紹", prob: 0.004, codepoint: "U+7D39" } ],
+    metom: { ok: true } };
+  if (a === "cwPopoutReady") return null;
+  return null;
+}
+
+function stubScript() {
+  return `<script>
+    window.__IS_NATIVE_MAC_APP__ = true;
+    ${SCENE === "editor" ? "window.__CJW_EDITOR_POPOUT__ = true;" : ""}
+    window.webkit = { messageHandlers: { workbench: { postMessage: (m) => Promise.resolve(parent.stubResponse(m)) } } };
+    try { localStorage.clear(); } catch (_) {}
+  <\/script>`;
+}
+
+function badge(n, x, y) { const d = document.createElement("div"); d.className = "b"; d.textContent = n; d.style.left = (x - 23 - ox()) + "px"; d.style.top = (y - 23 - oy()) + "px"; document.body.appendChild(d); }
+function ring(r, pad) { pad = pad || 5; const d = document.createElement("div"); d.className = "r"; d.style.left = (r.left - pad - ox()) + "px"; d.style.top = (r.top - pad - oy()) + "px"; d.style.width = (r.width + 2 * pad - 8) + "px"; d.style.height = (r.height + 2 * pad - 8) + "px"; document.body.appendChild(d); }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+fetch("../../WebUI/index.html").then(r => r.text()).then(html => {
+  html = html.replace(/<meta[^>]+Content-Security-Policy[^>]*>/i, "");  // lets this harness script the page
+  html = html.replace(/<\/head>/i, "<style>*,*::before,*::after{transition:none!important;animation:none!important}</style></head>");
+  html = html.replace(/<head>/i, `<head><base href="${new URL("../../WebUI/", location.href)}">` + stubScript());
+  f.srcdoc = html;
+});
+
+f.onload = () => setTimeout(async () => {
+  const W = f.contentWindow, D = f.contentDocument;
+  const q = (s) => D.querySelector(s), R = (s) => (typeof s === "string" ? q(s) : s).getBoundingClientRect();
+  const byText = (sel, t) => [...D.querySelectorAll(sel)].find(e => e.textContent.trim().startsWith(t));
+  const ev = (code) => W.eval(code);
+  try {
+    await (SCENES[SCENE] || SCENES.main)({ W, D, q, R, byText, ev });
+  } catch (e) { console.error(e); document.title = "error: " + e.message; return; }
+  await sleep(1200);
+  document.title = "ready";
+}, 1500);
+
+const SCENES = {
+  async main({ q, R, D }) {
+    const sb = R("#sidebar"), nr = R("#notesRail"), top = R("header.topbar");
+    const gear = R("#sidebarSettingsBtn");
+    const bar = D.querySelector(".doc-tools-bar, .paratext-banner");
+    badge(1, sb.right - 40, 300);
+    ring({ left: top.left, top: top.top, width: top.width, height: top.height }, 1); badge(2, sb.right - 30, top.top + top.height / 2 + 6);
+    badge(3, (sb.right + nr.left) / 2, 520);
+    const pb = R("#paratextBanner"); ring(pb, 2); badge(4, pb.left + 620, pb.bottom - 4);
+    badge(5, nr.left + 10, 420);
+    ring(gear, 4); badge(6, gear.right + 34, gear.top + gear.height / 2);
+  },
+  async toolbar() {},
+  async plain() {},
+  async attach({ W }) { W.openManageSourcesModal(); },
+  async filemenu({ W, q, R }) {
+    W.toggleExportMenu({ stopPropagation() {}, preventDefault() {} });
+  },
+  async gear({ W }) {
+    W.toggleSidebarSettingsMenu({ stopPropagation() {}, preventDefault() {}, currentTarget: f.contentDocument.getElementById("sidebarSettingsBtn") });
+  },
+  async newtext({ W }) { W.openNewDocModal(""); },
+  async settingsai({ W, D }) {
+    W.openSettingsModal();
+    await sleep(600);
+    const t = [...D.querySelectorAll(".settings-section-title")].find(e => /AI Agent/.test(e.textContent));
+    if (t) { t.scrollIntoView({ block: "start" }); const sc = t.closest(".modal-body"); if (sc) sc.scrollTop -= 14; }
+  },
+  async vault({ W, D }) {
+    W.openSettingsModal();
+    await sleep(600);
+    const t = [...D.querySelectorAll(".settings-section-title")].find(e => /Library Vault/.test(e.textContent));
+    if (t) { t.scrollIntoView({ block: "start" }); const sc = t.closest(".modal-body"); if (sc) sc.scrollTop -= 14; }
+  },
+  async aipanel({ W, D }) {
+    W.toggleAiAgentPanel();
+    await sleep(400);
+    const ta = D.getElementById("aiAgentInput");
+    ta.value = "この文の文法を説明してください。";
+  },
+  async dictmanage({ W }) { W.openDictionaryPanel("manage"); },
+  async editor({ W, ev }) {
+    ev(`window.__cwPopoutFocus({ docId: state.corpus[0].id, paraId: state.corpus[0].paragraphs[1].id, idx: 0 })`);
+  },
+  async ctxmenu({ W, D, R }) {
+    const row = [...D.querySelectorAll("[oncontextmenu*=\"'folder'\"]")].find(e => e.textContent.includes("日本霊異記"));
+    const r = R(row);
+    row.dispatchEvent(new W.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 120, clientY: r.top + r.height / 2, view: W }));
+  },
+  async viewer({ W, D, R, ev }) {
+    SAMPLE_PAGE = samplePage();
+    W.buildWitnessPageUrl = () => SAMPLE_PAGE;
+    ev(`(function(){ const doc = getActiveDoc();
+      doc.witnesses = normalizeWitnessesArray([{ id: "w_sample", title: "Sample facsimile", kind: "images", relPath: "sample", files: ["p1.jpg","p2.jpg","p3.jpg"], pageCount: 3, readingDirection: "rtl" }]);
+      setActiveWitnessAndPage(doc, doc.witnesses[0].id, 1); renderSidebar(); renderBanner(); toggleSourceViewerPane(true); })()`);
+    await sleep(900);
+    if (P.get("inspect")) {
+      W.setSourceInspectEngine && W.setSourceInspectEngine("metom", false);
+      W.toggleSourceKuzushijiInspectMode();
+      await sleep(400);
+      const img = R(".sv-page-img");
+      const box = { left: img.left + img.width * 0.808, top: img.top + img.height * 0.218, width: img.width * 0.07, height: img.height * 0.05 };
+      const sel = D.createElement("div"); sel.style.cssText = `position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border:2px solid #e0662b;background:rgba(224,102,43,.12);z-index:50`;
+      D.body.appendChild(sel);
+      await ev(`runMetomCharacterInspect({ engine: "metom" }, { anchorX: ${box.left + box.width}, anchorY: ${box.top} })`);
+    }
+  },
+  async dictquick({ W, D, ev }) {
+    await ev(`(async()=>{ await ensureDictListLoaded(true); const el = document.querySelectorAll(".doc-sent")[30]; const r = el.getBoundingClientRect(); await performQuickDictLookup("因果", r); })()`);
+  },
+  async sentence({ W, D, ev }) {
+    const s = D.querySelectorAll(".doc-sent")[3];
+    s.click();
+  }
+};
+</script></body></html>

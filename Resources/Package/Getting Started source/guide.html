@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Classical Japanese Workbench · Getting Started Guide</title>
+<!-- Source of "Getting Started Guide.pdf". Rebuild with ./build.sh (see the top of that file). -->
+<style>
+@page { size: Letter; margin: 0.55in 0.6in 0.65in; }
+:root { --ink:#1d2433; --muted:#5d6472; --navy:#26365a; --red:#c0392b; --line:#1d2433; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: "Inter", -apple-system, "Helvetica Neue", "Hiragino Sans", sans-serif; color:var(--ink); font-size:10.8pt; line-height:1.5; }
+.jp { font-family: "Hiragino Mincho ProN", "Hiragino Sans", serif; }
+header { display:flex; gap:14px; align-items:center; margin-bottom:6px; }
+.logo { width:52px; height:52px; border-radius:12px; background:var(--red); color:#fff; font:600 30px/52px "Hiragino Mincho ProN", serif; text-align:center; flex:none; }
+h1 { font-size:25pt; margin:0; line-height:1.1; }
+.sub { color:var(--muted); font-size:11pt; }
+.intro { color:var(--muted); margin:4px 0 12px; }
+.part { break-before:page; }
+.part-label { color:var(--red); font-weight:700; font-size:9.5pt; letter-spacing:.12em; text-transform:uppercase; margin:0; }
+.part h2 { font-size:19pt; margin:0 0 4px; padding:0; border:0; }
+.part > .lead { color:var(--muted); margin:0 0 12px; font-size:11pt; }
+h2 { font-size:13.5pt; margin:16px 0 8px; padding-bottom:4px; border-bottom:2.5px solid var(--line); break-after:avoid; }
+h3.sec { font-size:12pt; margin:13px 0 6px; padding-bottom:3px; border-bottom:1.5px solid #c9ccd3; break-after:avoid; }
+.step { display:flex; gap:12px; margin:10px 0; break-inside:avoid; }
+.num { flex:none; width:25px; height:25px; border-radius:50%; background:var(--navy); color:#fff; font-weight:700; font-size:10.5pt; text-align:center; line-height:25px; margin-top:1px; }
+.step h3 { font-size:11.3pt; margin:0 0 2px; }
+.step p { margin:0 0 4px; }
+.step ol, .step ul { margin:2px 0 4px; padding-left:20px; }
+.step li { margin:1px 0; }
+kbd { display:inline-block; font-family:inherit; font-size:9pt; font-weight:600; padding:0 6px; line-height:17px; border:1px solid #c9ccd3; border-bottom-width:2px; border-radius:4px; background:#fafafa; }
+.btn { display:inline-block; font-size:9pt; font-weight:600; padding:0 7px; line-height:18px; border:1px solid #c9ccd3; border-radius:5px; background:#fff; white-space:nowrap; }
+.btn.dark { background:var(--navy); color:#fff; border-color:var(--navy); }
+.code { background:#1f2430; color:#eef1f6; font-family: Menlo, monospace; font-size:9.2pt; padding:9px 12px; border-radius:7px; margin:6px 0; word-break:break-all; }
+.shot { border:1px solid #d6d8de; border-radius:8px; display:block; margin:8px auto 3px; max-width:100%; }
+.cap { text-align:center; font-size:9pt; color:var(--muted); margin:0 0 10px; }
+.dot { display:inline-block; flex:none; width:18px; height:18px; border-radius:50%; background:var(--red); color:#fff; font-weight:700; font-size:9pt; line-height:18px; text-align:center; }
+.box { border-left:4px solid; border-radius:6px; padding:8px 13px; margin:10px 0; break-inside:avoid; }
+.box h3 { margin:0 0 2px; font-size:10.5pt; }
+.box p { margin:0 0 3px; }
+.box.warm { background:#fbf0e6; border-color:#e0a066; }
+.box.cool { background:#edf1f6; border-color:#8ea6c8; }
+.box.green { background:#eef6ee; border-color:#7fb47f; }
+.small { font-size:9.6pt; color:var(--muted); }
+table { width:100%; border-collapse:collapse; margin:6px 0 10px; font-size:10pt; }
+th { text-align:left; font-size:8.8pt; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:2px solid var(--line); padding:4px 6px; }
+td { border-bottom:1px solid #e2e4e8; padding:5px 6px; vertical-align:top; }
+tr { break-inside:avoid; }
+td.k { white-space:nowrap; font-weight:600; }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
+.two.wide-left { grid-template-columns: 1.25fr 1fr; }
+.keep { break-inside:avoid; }
+.toc { list-style:none; padding:0; margin:6px 0 14px; }
+.toc li { display:flex; gap:12px; padding:3px 0; border-bottom:1px solid #e2e4e8; }
+.toc .n { flex:none; width:24px; font-weight:700; color:var(--red); font-size:12pt; }
+.toc b { display:block; }
+.toc span { color:var(--muted); font-size:9.4pt; }
+/* Illustrations of macOS windows (not screenshots) */
+.illus { break-inside:avoid; margin:8px auto 2px; }
+.macwin { border:1px solid #c9ccd3; border-radius:10px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,.12); background:#fff; }
+.macbar { height:26px; background:#ececec; border-bottom:1px solid #d6d6d6; display:flex; align-items:center; gap:7px; padding:0 10px; font-size:9pt; color:#555; }
+.macbar i { width:11px; height:11px; border-radius:50%; display:inline-block; }
+.macbar i.r { background:#ff5f57; } .macbar i.y { background:#febc2e; } .macbar i.g { background:#28c840; }
+.macbar .t { flex:1; text-align:center; margin-right:50px; font-weight:600; }
+.dialog { width:260px; margin:4px auto 2px; background:#f3f3f3; border:1px solid #cfcfcf; border-radius:12px; padding:12px 14px 10px; text-align:center; font-size:9.4pt; box-shadow:0 8px 22px rgba(0,0,0,.16); break-inside:avoid; }
+.dialog .ic { width:36px; height:36px; border-radius:9px; background:var(--red); color:#fff; font:600 21px/36px "Hiragino Mincho ProN", serif; margin:0 auto 6px; }
+.dialog b { display:block; margin-bottom:5px; font-size:9.8pt; }
+.dialog .msg { color:#555; font-size:8.8pt; margin-bottom:10px; }
+.dialog .row { display:flex; gap:6px; }
+.dialog .row span { flex:1; white-space:nowrap; padding:4px 0; border-radius:6px; background:#e2e2e2; font-weight:600; font-size:8.8pt; }
+.dialog .row span.pri { background:#2f7cf6; color:#fff; }
+.dialog .col span { display:block; margin:5px 0 0; padding:4px 0; border-radius:6px; background:#e2e2e2; font-weight:600; font-size:8.8pt; }
+.dialog .col span.pri { background:#2f7cf6; color:#fff; }
+.dialog .pw { background:#fff; border:1px solid #c9c9c9; border-radius:5px; text-align:left; padding:3px 8px; margin-bottom:10px; letter-spacing:2px; }
+.illus-cap { text-align:center; font-size:8.6pt; color:var(--muted); font-style:italic; margin:2px 0 10px; }
+.term { background:#fff; font-family:Menlo, monospace; font-size:8.8pt; padding:10px 12px; line-height:1.55; color:#222; }
+.cover-shot { width:100%; border:1px solid #d6d8de; border-radius:10px; display:block; margin:14px 0 10px; box-shadow:0 8px 24px rgba(0,0,0,.10); }
+.meta { display:flex; justify-content:space-between; color:var(--muted); font-size:9.6pt; border-top:1.5px solid #d6d8de; padding-top:8px; margin-top:10px; }
+.frame { border:1px solid #c9ccd3; border-radius:10px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,.12); margin:8px 0 3px; }
+.frame img { display:block; width:100%; }
+.legend { display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; font-size:9.9pt; line-height:1.4; margin:6px 0 8px; }
+.legend div { display:flex; gap:7px; align-items:baseline; }
+</style></head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<header>
+  <div class="logo">讀</div>
+  <div>
+    <h1>Getting Started Guide</h1>
+    <div class="sub">Classical Japanese Workbench · a step-by-step guide for your Mac</div>
+  </div>
+</header>
+<img class="cover-shot" src="shots/main.png" alt="">
+<p style="font-size:12pt;margin:6px 0 4px;"><b>For readers and translators of premodern Japanese texts.</b></p>
+<p style="margin:0 0 8px;">You don't need any technical background. Every step is spelled out, and pictures show what you will see on the screen. If you only want the basics, read the three-page <b>Quick Start</b>, which came in the same download.</p>
+<div class="meta"><span>December 2026 edition · for version 1.1.8 and later</span><span>For Macs with Apple M1 or newer · macOS 13 Ventura or newer</span></div>
+
+<!-- ============================== CONTENTS ============================== -->
+<div class="part">
+<p class="part-label">Contents</p>
+<h2>What this guide covers</h2>
+<p class="lead">Parts 1 and 2 are done once, when you install the app (about 15 minutes). Use the other parts whenever you need them.</p>
+<ol class="toc">
+  <li><div class="n">1</div><div><b>Installing the app</b><span>Copy the app to your Mac and allow macOS to open it</span></div></li>
+  <li><div class="n">2</div><div><b>Giving the app access</b><span>The questions your Mac may ask, and what to answer</span></div></li>
+  <li><div class="n">3</div><div><b>A tour of the main window</b><span>Where everything is</span></div></li>
+  <li><div class="n">4</div><div><b>Your library: texts and folders</b><span>Adding a text, organising it, finding things</span></div></li>
+  <li><div class="n">5</div><div><b>Working sentence by sentence</b><span><span class="jp">原文</span>, <span class="jp">書き下し</span> and English side by side, in the Sentence Editor window</span></div></li>
+  <li><div class="n">6</div><div><b>Facsimiles and character recognition</b><span>Attaching a PDF or scans, and reading difficult characters</span></div></li>
+  <li><div class="n">7</div><div><b>Adding your own dictionaries</b><span>Linking MDict dictionaries and looking words up</span></div></li>
+  <li><div class="n">8</div><div><b>Setting up the AI assistant</b><span>Getting a key, entering it, and using the assistant</span></div></li>
+  <li><div class="n">9</div><div><b>Saving, backing up and exporting</b><span>The File menu: Word export, backups, and the optional "vault"</span></div></li>
+  <li><div class="n">10</div><div><b>New versions</b><span>Automatic updates, and finding out which version you have</span></div></li>
+  <li><div class="n">11</div><div><b>If something goes wrong</b><span>Common problems and quick fixes · keyboard shortcuts</span></div></li>
+</ol>
+
+<h2>How to read the instructions</h2>
+<ul style="margin:4px 0;padding-left:20px;">
+  <li>Words in a box like <span class="btn">Save</span> are buttons you click.</li>
+  <li><b>Bold words</b> are the exact words you will see on the screen.</li>
+  <li><b>File ▸ Export Word (.docx)</b> means: click <b>File</b>, then click <b>Export Word (.docx)</b> in the list that opens.</li>
+  <li>Keys look like this: <kbd>⌘</kbd> is the Command key (next to the space bar), <kbd>⌥</kbd> is Option, <kbd>⇧</kbd> is Shift. "Press <kbd>⌘</kbd> <kbd>V</kbd>" means: hold Command down, tap V, then let go.</li>
+  <li>"Right-click" means clicking with two fingers on a trackpad, or holding the Control key while you click.</li>
+  <li>Red numbered circles on pictures (<span class="dot">1</span>) point to the parts described in the text.</li>
+  <li>Pictures marked <i>Illustration</i> are drawings of macOS windows. Your Mac may look a little different.</li>
+</ul>
+</div>
+
+<!-- ============================== PART 1 ============================== -->
+<div class="part">
+<p class="part-label">Part 1</p>
+<h2>Installing the app</h2>
+<p class="lead">The app comes as one file whose name ends in <b>.dmg</b> (for example <b>Classical-Japanese-Workbench-1.2.0.dmg</b>). A .dmg file is a "disk image": a package that holds the app.</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Check that your Mac can run it</h3>
+  <p>Click the Apple logo in the top-left corner of the screen. Choose <b>About This Mac</b>.</p>
+  <ul>
+    <li>Next to <b>Chip</b> it must say <b>Apple M1</b>, <b>M2</b>, <b>M3</b> or newer. If it says <b>Intel</b>, the app won't work on that Mac.</li>
+    <li>The <b>macOS</b> number must be <b>13</b> or higher.</li>
+  </ul>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Download the file (skip this if you already have it)</h3>
+  <p>In your web browser, go to <b>github.com/xxbroger/classical-japanese-workbench-releases</b>. Click <b>latest Mac release</b>. Then click the file whose name ends in <b>.dmg</b>. It goes into your <b>Downloads</b> folder.</p>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>Open the disk image</h3>
+  <p>Open Finder and click <b>Downloads</b> in the left column. Double-click the .dmg file. After a moment, a window like this opens:</p>
+</div></div>
+<div class="illus" style="width:360px;">
+  <div class="macwin">
+    <div class="macbar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Classical Japanese Workbench</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-around;padding:18px 10px 8px;">
+      <div style="text-align:center;font-size:8.5pt;"><div class="logo" style="margin:0 auto 4px;width:50px;height:50px;line-height:50px;">讀</div>Classical Japanese<br>Workbench</div>
+      <div style="font-size:22pt;color:#999;">→</div>
+      <div style="text-align:center;font-size:8.5pt;"><div style="width:58px;height:46px;margin:0 auto 4px;border-radius:6px;background:#4a90e2;color:#fff;font-size:20pt;line-height:46px;">A</div>Applications</div>
+    </div>
+    <div style="display:flex;justify-content:center;gap:28px;font-size:8pt;color:#555;padding:0 0 12px;"><span>📄 READ ME FIRST.txt</span><span>📕 Quick Start.pdf</span><span>📕 Getting Started Guide.pdf</span></div>
+  </div>
+</div>
+<p class="illus-cap">Illustration</p>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Drag the app into Applications</h3>
+  <p>Press on the red <b>Classical Japanese Workbench</b> icon and keep the button held down. Move it onto the blue <b>Applications</b> folder. Let go.</p>
+  <p>Wait until the copying has finished. This can take a minute, because the app carries its own character-recognition software.</p>
+  <p>Then close the window. In Finder's left column, find <b>Classical Japanese Workbench</b> and click the small ⏏ (eject) symbol next to it.</p>
+</div></div>
+
+<div class="step"><div class="num">5</div><div>
+  <h3>Tell your Mac the app is safe (one time only)</h3>
+  <p>This app is shared privately, not sold in Apple's App Store. So macOS is suspicious of it and may block parts of it. One short command tells your Mac that you trust it.</p>
+  <ol>
+    <li>Press <kbd>⌘</kbd> <kbd>Space</kbd>. A search box opens. Type <b>Terminal</b> and press <kbd>Return</kbd>. A window with plain text opens.</li>
+    <li>Copy the line below exactly. (It is also in the file <b>READ ME FIRST.txt</b> in the disk image, where it is easy to copy.)</li>
+  </ol>
+  <div class="code">xattr -dr com.apple.quarantine "/Applications/Classical Japanese Workbench.app"</div>
+  <ol start="3">
+    <li>Click inside the Terminal window. Press <kbd>⌘</kbd> <kbd>V</kbd> to paste. Press <kbd>Return</kbd>.</li>
+    <li>If you only see a new line, it worked. Quit Terminal with <kbd>⌘</kbd> <kbd>Q</kbd>.</li>
+  </ol>
+</div></div>
+<div class="illus" style="width:440px;">
+  <div class="macwin">
+    <div class="macbar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Terminal</span></div>
+    <div class="term">yourname@MacBook ~ % xattr -dr com.apple.quarantine "/Applications/Classical Japanese Workbench.app"<br>yourname@MacBook ~ % ▌</div>
+  </div>
+</div>
+<p class="illus-cap">Illustration — after you press Return, a fresh line appears. No message means success.</p>
+<div class="box warm"><h3>Terminal says "No such file or directory"</h3><p>The app is not in your Applications folder yet. Go back to step 4, then try again.</p></div>
+
+<div class="step"><div class="num">6</div><div>
+  <h3>Open the app</h3>
+  <p>Open Finder and click <b>Applications</b>. Double-click <b>Classical Japanese Workbench</b>. The first start can take a few seconds.</p>
+  <p class="small">If macOS still says the app "cannot be opened" or "could not be verified": click <span class="btn">Done</span>. Open the Apple menu ▸ <b>System Settings</b> ▸ <b>Privacy &amp; Security</b>. Scroll down to the message about Classical Japanese Workbench and click <span class="btn">Open Anyway</span>. Type your Mac password to confirm.</p>
+</div></div>
+
+<div class="box green"><h3>Keep it in the Dock</h3><p>While the app is open, right-click its icon in the Dock (the row of icons at the bottom of the screen). Choose <b>Options ▸ Keep in Dock</b>. Next time, one click opens it.</p></div>
+<div class="box cool"><h3>You only do this once</h3><p>New versions install themselves (Part 10), and you don't need to repeat step 5 for them. Repeat step 5 only if you install the app again by hand from a new .dmg file.</p></div>
+</div>
+
+<!-- ============================== PART 2 ============================== -->
+<div class="part">
+<p class="part-label">Part 2</p>
+<h2>Giving the app access</h2>
+<p class="lead">The first time the app needs a file or a password, your Mac asks you. These questions are normal. Here is what each one means, and what to click.</p>
+
+<h3 class="sec">"… would like to access files in your Documents folder"</h3>
+<div class="two wide-left">
+  <div>
+    <p>This appears when the app opens a file or folder that you chose in Documents, Desktop, Downloads or iCloud Drive. For example, a PDF you attach, or your dictionary folder.</p>
+    <p>Click <span class="btn">Allow</span>. The app only reads the files you choose. It never changes your dictionaries or your original scans.</p>
+  </div>
+  <div>
+    <div class="dialog" style="width:280px;"><div class="ic">讀</div><b>"Classical Japanese Workbench" would like to access files in your Documents folder.</b><div class="msg">Keeping app data separate makes it easier to manage your privacy and security.</div><div class="row"><span>Don't Allow</span><span class="pri">Allow</span></div></div>
+    <p class="illus-cap">Illustration</p>
+  </div>
+</div>
+<div class="box warm"><h3>Clicked "Don't Allow" by mistake?</h3><p>Open the Apple menu ▸ <b>System Settings</b> ▸ <b>Privacy &amp; Security</b> ▸ <b>Files &amp; Folders</b>. Find <b>Classical Japanese Workbench</b> and switch on the folders it needs. Then quit the app (<kbd>⌘</kbd> <kbd>Q</kbd>) and open it again.</p></div>
+
+<h3 class="sec">"… wants to use your confidential information stored in … in your keychain"</h3>
+<div class="two wide-left">
+  <div>
+    <p>Your AI key (Part 8) is kept in the Mac's <b>Keychain</b>, Apple's safe for passwords. macOS may ask before the app reads it, especially after the app has been updated.</p>
+    <p>Type the password you use to log in to your Mac. Then click <span class="btn">Always Allow</span>, so it doesn't ask every time.</p>
+  </div>
+  <div>
+    <div class="dialog" style="width:280px;"><b>ClassicalJapaneseWorkbench wants to use your confidential information stored in "gemini" in your keychain.</b><div class="msg">To allow this, enter the "login" keychain password.</div><div class="pw">••••••••</div><div class="row"><span class="pri">Always Allow</span><span>Deny</span><span>Allow</span></div></div>
+    <p class="illus-cap">Illustration</p>
+  </div>
+</div>
+
+<div class="box cool"><h3>Choosing folders, and where your work is kept</h3><p>When the app needs a folder, it opens the normal Mac <b>Open</b> window. Choosing a folder there gives permission; the app only uses the folders you pick. Your texts, notes and settings are saved on your own Mac. Nothing is uploaded, except the passages you send to an AI service (Part 8).</p></div>
+</div>
+
+<!-- ============================== PART 3 ============================== -->
+<div class="part">
+<p class="part-label">Part 3</p>
+<h2>A tour of the main window</h2>
+<p class="lead">The app opens with a few sample texts (prefaces of the <span class="jp">日本霊異記</span> and <span class="jp">三宝絵</span>), so you can try everything safely. You can delete them later.</p>
+<img class="shot" src="shots/main.png" alt="">
+<p class="cap">The main window.</p>
+<table>
+  <tr><th style="width:26px">#</th><th style="width:120px">Area</th><th>What it is for</th></tr>
+  <tr><td><span class="dot">1</span></td><td class="k">Library sidebar</td><td>All your texts, in libraries and folders. Click a text to open it. The small arrows open and close each level.</td></tr>
+  <tr><td><span class="dot">2</span></td><td class="k">Toolbar</td><td>Switches and tools. See the next page.</td></tr>
+  <tr><td><span class="dot">3</span></td><td class="k">Reading area</td><td>The text, in vertical writing (<span class="jp">縦書き</span>) like a printed page. Click any sentence to work on it (Part 5).</td></tr>
+  <tr><td><span class="dot">4</span></td><td class="k">Text tools</td><td>The title of the open text, and <b>+ Attach File</b> (Part 6), <b>Import Notes</b> and <b>Raw Text</b>.</td></tr>
+  <tr><td><span class="dot">5</span></td><td class="k">Notes panel</td><td>Your numbered notes (they become footnotes when you export to Word) and your private <b>Comments</b>.</td></tr>
+  <tr><td><span class="dot">6</span></td><td class="k">Settings ⚙</td><td>Display options, dictionaries, AI keys and other settings.</td></tr>
+</table>
+</div>
+
+<div class="part" style="break-before:page;">
+<h3 class="sec" style="margin-top:0;">The toolbar, button by button</h3>
+<img class="shot" src="shots/toolbar.png" alt="" style="width:100%;">
+<table>
+  <tr><th style="width:150px">Button</th><th>What it does</th></tr>
+  <tr><td class="k">▯ (first button)</td><td>Hide or show the library sidebar.</td></tr>
+  <tr><td class="k"><span class="jp">原文</span> · <span class="jp">書き下し</span></td><td>Show the original text, or the <span class="jp">書き下し</span> reading.</td></tr>
+  <tr><td class="k">English</td><td>Show your English translation next to the text.</td></tr>
+  <tr><td class="k">Attachments</td><td>Show the facsimile (PDF or scans) next to the text (Part 6).</td></tr>
+  <tr><td class="k">Search text…</td><td>Find words. <b>Text</b> searches the open text; <b>Library</b> searches all your texts.</td></tr>
+  <tr><td class="k">↶ ↷</td><td>Undo and redo.</td></tr>
+  <tr><td class="k">Aa</td><td>Text size, vertical or horizontal writing, and showing or hiding kunten (<span class="jp">返り点</span>).</td></tr>
+  <tr><td class="k">🔒 (padlock)</td><td>Lock the text against accidental changes (read-only), or unlock it.</td></tr>
+  <tr><td class="k">Dict</td><td>Your dictionaries (Part 7).</td></tr>
+  <tr><td class="k">AI</td><td>The AI assistant (Part 8).</td></tr>
+  <tr><td class="k">Notes</td><td>Show or hide the notes panel.</td></tr>
+  <tr><td class="k">File</td><td>Export to Word, backups, attachments and PDF text extraction (Part 9).</td></tr>
+</table>
+<div class="box green"><h3>Tip</h3><p>Rest the pointer on any button for a second. A short explanation appears.</p></div>
+
+<h3 class="sec">The app menu</h3>
+<p>At the very top of the screen, next to the Apple logo, click <b>Classical Japanese Workbench</b>. This menu has:</p>
+<ul style="margin:2px 0;padding-left:20px;">
+  <li><b>About Classical Japanese Workbench</b>: shows which version you have.</li>
+  <li><b>License and Credits</b>: the terms of use and the software the app includes.</li>
+  <li><b>Check for Updates…</b>: looks for a new version (Part 10).</li>
+  <li><b>Settings…</b> (<kbd>⌘</kbd> <kbd>,</kbd>): the same settings as ⚙ in the sidebar.</li>
+  <li><b>Quit Classical Japanese Workbench</b> (<kbd>⌘</kbd> <kbd>Q</kbd>).</li>
+</ul>
+</div>
+
+<!-- ============================== PART 4 ============================== -->
+<div class="part">
+<p class="part-label">Part 4</p>
+<h2>Your library: texts and folders</h2>
+<p class="lead">Think of the sidebar as a bookshelf. A <b>library</b> is a whole shelf (for example "Research" and "Teaching"). <b>Folders</b> group texts inside it. Each text can have attached facsimiles.</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Add a new text</h3>
+  <ol>
+    <li>Click <span class="btn">Text</span> at the bottom of the sidebar (or press <kbd>⌘</kbd> <kbd>N</kbd>). The <b>New Text</b> window opens.</li>
+    <li>Type a <b>Title</b>. Choose a <b>Library</b>, and type a <b>Folder</b> name if you want one.</li>
+    <li>Paste the original text into the large box. Leave an empty line between paragraphs. The app splits each paragraph into sentences at <span class="jp">。</span> by itself.</li>
+    <li>Have a <span class="jp">書き下し</span> or a translation already? Click the <b><span class="jp">書き下し</span></b> or <b>English</b> tab above the box and paste it there too. This is optional.</li>
+    <li>Click <span class="btn dark">Create Text</span>.</li>
+  </ol>
+</div></div>
+<img class="shot" src="shots/newtext.png" alt="" style="width:64%;">
+<p class="cap">The New Text window.</p>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Make folders and libraries</h3>
+  <p>Right-click a library or a folder to see what you can do there: add a text, add a subfolder, rename, move or remove it. Click <span class="btn">Folder</span> at the bottom of the sidebar for a new folder. The <b>+</b> next to <b>LIBRARIES</b> makes a new library.</p>
+</div></div>
+<img class="shot" src="shots/ctxmenu.png" alt="" style="width:42%;">
+<p class="cap">Right-clicking a folder.</p>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>Move things around</h3>
+  <p>Drag a text onto another folder or library to move it. Folders can be dragged the same way. To rename a text or change its author and date, right-click it and choose <b>Edit Title &amp; Info…</b>.</p>
+</div></div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Find a word</h3>
+  <p>Click into <b>Search text…</b> in the toolbar (or press <kbd>⌘</kbd> <kbd>F</kbd>). Type a word and press <kbd>Return</kbd>. Press <kbd>Return</kbd> again to jump to the next match. Click <b>Library</b> next to the box to search all your texts at once.</p>
+</div></div>
+
+<div class="box green"><h3>There is no "Save" button</h3><p>Everything is saved automatically as you work. Made a mistake? Press <kbd>⌘</kbd> <kbd>Z</kbd> to undo, as many times as you need.</p></div>
+</div>
+
+<!-- ============================== PART 5 ============================== -->
+<div class="part">
+<p class="part-label">Part 5</p>
+<h2>Working sentence by sentence</h2>
+<p class="lead">The heart of the app is the <b>Sentence Editor</b>. It shows one sentence at a time, with the original, the <span class="jp">書き下し</span> and the English translation next to each other. On the Mac it opens in its own window.</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Click a sentence in the reading area</h3>
+  <p>The sentence is highlighted, and the <b>Sentence Editor</b> window opens. You can move this window anywhere, even onto a second screen. It stays open while you work.</p>
+</div></div>
+<div class="frame" style="width:80%;margin-left:auto;margin-right:auto;">
+  <div class="macbar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Sentence Editor — 上巻　序</span></div>
+  <img src="shots/editor.png" alt="">
+</div>
+<p class="cap">The Sentence Editor window. The red button in its top-left corner closes it.</p>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Type or correct in any column</h3>
+  <ul>
+    <li>There are three columns: <b><span class="jp">原文</span></b> (the original), <b><span class="jp">書き下し</span></b> and <b>English Translation</b>. Click into a box and type. The text in the main window changes at once.</li>
+    <li>The small buttons <b>+<span class="jp">振仮名</span></b>, <b>+<span class="jp">訓読</span></b>, <b>+<span class="jp">校異</span></b> and <b>+<span class="jp">割注</span></b> add furigana, kundoku marks, variant readings and interlinear notes to the characters you selected.</li>
+    <li><span class="btn">✦ AI Draft</span> asks the AI assistant for a first draft of this sentence (you need Part 8 for this).</li>
+    <li><span class="btn dark">+ Note</span> adds a numbered note for this sentence to the notes panel.</li>
+    <li>The <b>✓ <span class="jp">原文</span></b>, <b>✓ <span class="jp">書き下し</span></b> and <b>✓ English</b> buttons at the top show or hide a column. Drag the thin gap between two columns to make one wider.</li>
+    <li><b>A−</b> and <b>A+</b> make the editor's text smaller or larger.</li>
+  </ul>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>Go to the next sentence</h3>
+  <p>Click <b>Next ›</b> or <b>‹ Prev</b> at the top of the editor. Or press <kbd>→</kbd> or <kbd>←</kbd> (when you are not typing in a box). You can also simply click another sentence in the main window: the editor switches to it.</p>
+</div></div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Close the editor</h3>
+  <p>Click the red button in the top-left corner of the Sentence Editor window. (The <kbd>Esc</kbd> key does not close this window.) Click any sentence to open it again.</p>
+</div></div>
+
+<div class="box cool"><h3>Prefer the editor inside the main window?</h3><p>Click <b>Dock Bottom</b> or <b>Dock Left</b> at the top right of the Sentence Editor. It then sits below or beside the text, and <kbd>Esc</kbd> closes it. To go back to a separate window, click ⚙ at the bottom of the sidebar and choose <b>Window</b> next to <b>Editor Dock</b>.</p></div>
+</div>
+
+<!-- ============================== PART 6 ============================== -->
+<div class="part">
+<p class="part-label">Part 6</p>
+<h2>Facsimiles and character recognition</h2>
+<p class="lead">Attach a PDF or photographs of a manuscript or printed edition, and read it side by side with your text. Built-in character recognition helps with hard-to-read characters. It works on your Mac, without the internet.</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Attach a PDF or images</h3>
+  <ol>
+    <li>Open the text. Click <span class="btn">+ Attach File</span> above it. The <b>Attachments</b> window opens.</li>
+    <li>Click <span class="btn dark">+Attachment</span>.</li>
+    <li>Choose a PDF, picture files (JPEG, PNG, TIFF…), or a whole folder of page pictures. Click <span class="btn">Open</span>.</li>
+    <li>Click <span class="btn">Done</span>. The attachment appears under the text in the sidebar, and the button above the text now says <b>Attachments (1)</b>.</li>
+  </ol>
+  <p class="small">Shortcut: right-click the text in the sidebar and choose <b>Attach Files…</b>. That skips the Attachments window.</p>
+</div></div>
+<img class="shot" src="shots/attach.png" alt="" style="width:76%;">
+<p class="cap">The Attachments window, before anything is attached.</p>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>View it next to the text</h3>
+  <p>Click <b>Attachments</b> in the toolbar (or press <kbd>⌘</kbd> <kbd>4</kbd>). The pages appear on the left.</p>
+  <ul>
+    <li><b>◀</b> and <b>▶</b> turn the pages. You can also type a page number in the box between them.</li>
+    <li><b>−</b>, <b>Fit</b> and <b>+</b> zoom. Pinching on the trackpad zooms too.</li>
+    <li><b><span class="jp">右開き</span></b> means pages turn right to left, as in a Japanese book. Click it to switch to <b><span class="jp">左開き</span></b>. <b><span class="jp">見開き</span></b> shows two pages side by side.</li>
+    <li><b>⧉</b> opens the pages in their own window, for example on a second screen. <b>✕</b> closes the viewer.</li>
+  </ul>
+</div></div>
+
+<div class="two wide-left" style="break-before:page;">
+<div>
+<div class="step" style="margin-top:0;"><div class="num">3</div><div>
+  <h3>Read a difficult character</h3>
+  <ol>
+    <li>Click <span class="btn">🔍 Inspect</span> above the page.</li>
+    <li>Drag a box around one character, or a short column of characters.</li>
+    <li>A small window lists the most likely readings, best first.</li>
+    <li>Two models are offered. <b>NDL Lite</b> (from the National Diet Library) is good for words and short lines. <b>Metom</b> is strong on single cursive characters. Click the other name to compare.</li>
+    <li>Click <span class="btn" style="background:#c0392b;color:#fff;border-color:#c0392b;">Insert</span> next to the reading you want. If the Sentence Editor is open, the character is typed where your cursor is. Otherwise it is copied, and you can paste it anywhere with <kbd>⌘</kbd> <kbd>V</kbd>.</li>
+    <li>Press <kbd>Esc</kbd> to stop inspecting.</li>
+  </ol>
+  <p><b><span class="jp">辞書</span></b> next to a reading looks it up in your dictionaries (Part 7).</p>
+</div></div>
+<div class="box cool"><h3>The first time is slower</h3><p>The first recognition after you open the app takes a few seconds while the model loads. After that it is quick.</p></div>
+</div>
+<div>
+<img class="shot" src="shots/inspect.png" alt="" style="margin-top:0;">
+<p class="cap">Inspecting a character. The page is a sample made for this guide.</p>
+</div>
+</div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Turn a whole page into text</h3>
+  <p>Click <span class="btn">📜 OCR This Page</span> under the page. The app reads the whole page and shows you what it found. Click <span class="btn">OK</span> to add it to the end of the open text as a new paragraph. For many pages at once, use <b>File ▸ Extract Text from PDF / NDL OCR…</b>. Always check the result: machine reading makes mistakes.</p>
+</div></div>
+</div>
+
+<!-- ============================== PART 7 ============================== -->
+<div class="part">
+<p class="part-label">Part 7</p>
+<h2>Adding your own dictionaries</h2>
+<p class="lead">The app doesn't come with dictionaries. But it can use dictionaries you already own in the common <b>MDict</b> format: files ending in <b>.mdx</b> (often with matching <b>.mdd</b> and <b>.css</b> files of the same name). Once linked, you can look up any word with one key press, without the internet.</p>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Put your dictionary files in one folder</h3>
+  <p>For example, make a folder called <b>Dictionaries</b> inside <b>Documents</b>. Copy your .mdx files into it, with any matching .mdd and .css files. Keep the files of one dictionary together, with the same name.</p>
+  <p class="small">Using iCloud Drive? Make sure the files are really on your Mac. In Finder, a small cloud symbol ☁ next to a file means it is only online. Right-click the folder and choose <b>Download Now</b>.</p>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Open the dictionary manager</h3>
+  <p>Click <b>Dict</b> in the toolbar. Then click <b>Manage</b> at the top of the window. (Or: ⚙ at the bottom of the sidebar ▸ <b>Manage Dictionaries…</b>.)</p>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>Link the folder</h3>
+  <p>Click <span class="btn dark">+ Add Dictionary Folder…</span>. Find your Dictionaries folder, click it once, and click <span class="btn">Open</span>. If your Mac asks for permission, click <span class="btn">Allow</span> (Part 2). After a moment, your dictionaries are listed:</p>
+</div></div>
+<img class="shot" src="shots/dictmanage.png" alt="" style="width:74%;">
+<p class="cap">Dictionaries found in the linked folder. The names here are samples.</p>
+<ul style="margin:0 0 6px;padding-left:20px;">
+  <li>Tick or untick a dictionary to use it or not.</li>
+  <li><b>↑</b> and <b>↓</b> change the order. The dictionary at the top is shown first.</li>
+  <li>Added new files to the folder later? Click <span class="btn">↻ Rescan</span>.</li>
+  <li>Your dictionary files are only read, never changed.</li>
+</ul>
+
+<div class="two wide-left" style="break-inside:avoid;">
+<div>
+<div class="step"><div class="num">4</div><div>
+  <h3>Look a word up</h3>
+  <p>In the text, select a word with the mouse. Press <kbd>⌘</kbd> <kbd>D</kbd>. A small window shows the entry. The names at the top switch between dictionaries.</p>
+  <ul>
+    <li><span class="btn">+ Add to Note</span> copies the entry into a note for the current sentence.</li>
+    <li><span class="btn">Full Dictionary ↗</span> opens the large dictionary window. There you can type any word in the search box (<b>Dict ▸ Search</b>).</li>
+  </ul>
+</div></div>
+</div>
+<div>
+<img class="shot" src="shots/dictquick.png" alt="">
+<p class="cap">Quick look-up of <span class="jp">因果</span>. The entry is a sample.</p>
+</div>
+</div>
+</div>
+
+<!-- ============================== PART 8 ============================== -->
+<div class="part">
+<p class="part-label">Part 8</p>
+<h2>Setting up the AI assistant</h2>
+<p class="lead">The AI assistant can draft <span class="jp">書き下し</span> and translations, add furigana, explain grammar, read text from PDF pages and draft footnotes. It is optional: everything else works without it. Setting it up takes about ten minutes, once.</p>
+
+<div class="box warm">
+  <h3>What you need to know first</h3>
+  <p>The app does not include an AI. It connects to an AI company of your choice (Google, Anthropic, OpenAI and others) with a personal <b>API key</b>: a long code that works like a password for that company.</p>
+  <p><b>Costs.</b> AI companies charge for use, usually a small amount per request, billed to the account the key belongs to. Some offer a free allowance. Check the current prices before heavy use.</p>
+  <p><b>Privacy.</b> The passages you ask about are sent to that company. Don't use it for material you may not share.</p>
+  <p><b>AI makes mistakes.</b> Treat its <span class="jp">書き下し</span>, translations and explanations as drafts to check, never as authority.</p>
+</div>
+<p class="small">This guide uses <b>Google Gemini</b> as the example, because it is quick to set up with an ordinary Google (Gmail) account. Other companies work the same way (see the end of this part).</p>
+
+<h3 class="sec">A. Get your key from Google (in your web browser)</h3>
+<div class="step"><div class="num">1</div><div>
+  <h3>Open Google AI Studio</h3>
+  <p>Open Safari (or Chrome). Type this address into the address bar at the top and press <kbd>Return</kbd>:</p>
+  <div class="code" style="display:inline-block;">aistudio.google.com/app/apikey</div>
+  <p>Sign in with your Google account if asked. The first time, Google shows its terms. Read them, tick the box to agree, and continue.</p>
+</div></div>
+<div class="step"><div class="num">2</div><div>
+  <h3>Create a key</h3>
+  <p>Click <b>Create API key</b>. (Google sometimes changes the wording a little. Look for "Create" and "key".) If Google asks you to choose or create a project, accept the suggestion. The name doesn't matter.</p>
+</div></div>
+<div class="step"><div class="num">3</div><div>
+  <h3>Copy the key</h3>
+  <p>Your new key appears: a long string of letters and numbers. Click the <b>Copy</b> button next to it. Keep the browser window open for now.</p>
+</div></div>
+<div class="box warm"><h3>Keep your key private</h3><p>Anyone who has your key can use the service on your account. Don't email it or paste it into documents. If you think it has leaked, delete it on the same Google page and create a new one.</p></div>
+<div class="step"><div class="num">4</div><div>
+  <h3>Set up billing (if needed)</h3>
+  <p>Google may ask you to add a payment method before the key works, or once you go beyond the free allowance. You can do this later on the same AI Studio page (look for <b>Billing</b> or <b>Set up billing</b>). If the assistant later reports a "quota" or "billing" problem, this is the place to look.</p>
+</div></div>
+
+<h3 class="sec">B. Enter the key in the app</h3>
+<div class="step"><div class="num">5</div><div>
+  <h3>Open Settings</h3>
+  <p>In the app, press <kbd>⌘</kbd> <kbd>,</kbd> (or click ⚙ at the bottom of the sidebar and choose <b>AI Keys &amp; All Settings…</b>). The AI section is at the top.</p>
+</div></div>
+<div class="step"><div class="num">6</div><div>
+  <h3>Paste the key under "Google Gemini"</h3>
+  <p>Make sure the round button next to <b>Google Gemini</b> is selected. Click once into the box that says <b>Paste API key (saved in Keychain)…</b> and press <kbd>⌘</kbd> <kbd>V</kbd>. The key is shown as dots. That is normal.</p>
+</div></div>
+<div class="step"><div class="num">7</div><div>
+  <h3>Click "Save"</h3>
+  <p>Click <span class="btn dark">Save</span> in the same row. If your Mac asks about the Keychain, type your Mac password and click <span class="btn">Always Allow</span> (Part 2). The grey label on the right turns green and says <b>Key in Keychain</b>. Done.</p>
+</div></div>
+<img class="shot" src="shots/settingsai.png" alt="" style="width:66%;">
+<p class="cap">The Gemini key is saved (green label). Leave the model name as it is to start with. Close Settings with ✕.</p>
+
+<div class="box green">
+  <h3>Already use Claude Code or Google Antigravity on this Mac?</h3>
+  <p>Then you don't need a key. In the same list, select <b>Claude Code (Local claude CLI)</b> or <b>Google Antigravity (Local agy CLI)</b>. The program must already be installed on this Mac and signed in. When it is found, the label on the right says <b>claude CLI Ready</b> (or <b>agy CLI Ready</b>). Use is charged to that account.</p>
+</div>
+<h3 class="sec">C. Use the assistant</h3>
+<div class="two wide-left">
+<div>
+<div class="step" style="margin-top:0;"><div class="num">8</div><div>
+  <h3>Open the assistant and ask a question</h3>
+  <p>Click <b>AI</b> in the toolbar. A panel opens on the right. Type your question in the box at the bottom, in Japanese or English, and press <kbd>Return</kbd>.</p>
+  <p>The assistant can see the open text, so you can refer to it directly ("this sentence", "the second paragraph"). The ready-made buttons in the middle start common tasks with one click.</p>
+</div></div>
+<div class="step"><div class="num">9</div><div>
+  <h3>Check before anything changes</h3>
+  <p>When the assistant wants to change your text, the app first shows a before / after preview. Click:</p>
+  <ul>
+    <li><span class="btn dark">Allow Edit</span> to accept that change,</li>
+    <li><span class="btn">Allow All in This Run</span> to accept the rest of this task without asking again,</li>
+    <li>or <span class="btn">Cancel</span>.</li>
+  </ul>
+  <p>Afterwards, <span class="btn">↶ Undo Run</span> under the assistant's answer takes back everything that task changed.</p>
+</div></div>
+<div class="box cool"><h3>For a single sentence</h3><p>The <span class="btn">✦ AI Draft</span> buttons in the Sentence Editor (Part 5) are the simplest way. They fill in a draft for that sentence, which you then edit.</p></div>
+</div>
+<div>
+<img class="shot" src="shots/aipanel.png" alt="" style="width:82%;margin-top:0;">
+<p class="cap">The AI panel with a question typed in.</p>
+</div>
+</div>
+
+<div class="box green"><h3>Good questions to start with</h3><p><span class="jp">「この文の文法を説明してください。」</span> · "Translate this sentence literally, then idiomatically." · "Which words in this paragraph might be Buddhist technical terms? Look them up in my dictionaries." · "Suggest furigana for the difficult kanji in this sentence."</p></div>
+
+<h3 class="sec">Using another AI company</h3>
+<p>In Settings, each company has its own row: <b>Anthropic Claude</b>, <b>OpenAI</b>, <b>OpenRouter</b>, <b>DeepSeek</b>, <b>xAI Grok</b>, and <b>Custom / Ollama</b> (for AI models running on your own computer). The steps are the same:</p>
+<ol style="margin:2px 0;padding-left:20px;">
+  <li>Create a key on that company's developer website (look for "API keys").</li>
+  <li>Paste it into that row and click <span class="btn dark">Save</span>.</li>
+  <li>Select the round button next to it.</li>
+</ol>
+<p>You can also switch companies at any time in the list at the top of the AI panel.</p>
+</div>
+
+<!-- ============================== PART 9 ============================== -->
+<div class="part">
+<p class="part-label">Part 9</p>
+<h2>Saving, backing up and exporting</h2>
+<p class="lead">Your work is saved automatically. Still, keep regular backups, and export to Word when you want to share or print. All of this is in the <b>File</b> menu at the right end of the toolbar.</p>
+
+<img class="shot" src="shots/filemenu.png" alt="" style="width:40%;">
+<p class="cap">The File menu.</p>
+<table>
+  <tr><th style="width:38%">Menu item</th><th>What it does</th></tr>
+  <tr><td class="k">Export Word (.docx)</td><td>The open text as a Word document, with your notes as footnotes.</td></tr>
+  <tr><td class="k">Export / Share Markdown (.md)</td><td>A plain-text file that a colleague can bring into their own copy of the app.</td></tr>
+  <tr><td class="k">Import Shared Document (.md)…</td><td>Bring in such a file from a colleague.</td></tr>
+  <tr><td class="k">Attach / Manage Attachments…</td><td>Add, rename or remove the facsimiles of the open text (Part 6).</td></tr>
+  <tr><td class="k">Extract Text from PDF / NDL OCR…</td><td>Turn many PDF pages or pictures into text at once.</td></tr>
+  <tr><td class="k">Save Full Backup (.json)</td><td>Everything in one file. Do this regularly.</td></tr>
+  <tr><td class="k">Import / Merge Backup…</td><td>Restore from a backup, or bring in texts from another computer.</td></tr>
+</table>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Make a backup (about once a week)</h3>
+  <ol>
+    <li>Click <b>File ▸ Save Full Backup (.json)</b> (or press <kbd>⌘</kbd> <kbd>S</kbd>).</li>
+    <li>In the window that opens, choose where to save it, for example iCloud Drive, Dropbox or a USB stick.</li>
+    <li>Click <span class="btn">Save</span>.</li>
+  </ol>
+  <p class="small">The app also keeps daily backups by itself, on your Mac. But a copy somewhere else protects you if the Mac is lost or broken.</p>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Export a text to Word</h3>
+  <p>Open the text. Click <b>File ▸ Export Word (.docx)</b>. Choose vertical or horizontal writing, click <span class="btn dark">Export .docx…</span>, then choose where to save the file.</p>
+</div></div>
+
+<h3 class="sec">Optional: keep your library as ordinary files (a "vault")</h3>
+<p>If you like, the whole library can live as normal files in a folder you choose, for example in iCloud Drive, so it is also available on another Mac. Each text becomes its own folder, with a readable <b>text.md</b> file and its attachments.</p>
+<p>To set it up: press <kbd>⌘</kbd> <kbd>,</kbd>, scroll to <b>Library Vault</b>, and click <span class="btn dark">Open or Create Vault…</span>. Choose an empty folder to make a vault from your current library.</p>
+<img class="shot" src="shots/vault.png" alt="" style="width:74%;">
+<p class="cap">Settings ▸ Library Vault.</p>
+<p class="small">You can stop using the vault at any time in the same place; nothing is deleted. Don't open the same vault on two computers at the same moment.</p>
+</div>
+
+<!-- ============================== PART 10 ============================== -->
+<div class="part">
+<p class="part-label">Part 10</p>
+<h2>New versions</h2>
+<p class="lead">The app keeps itself up to date. You don't need to download anything or repeat the Terminal step.</p>
+
+<div class="two wide-left">
+<div>
+<div class="step" style="margin-top:0;"><div class="num">1</div><div>
+  <h3>When the app asks, click "Update and Restart"</h3>
+  <p>The app checks for new versions by itself. When there is one, a message appears, like the picture on the right.</p>
+  <ul>
+    <li><span class="btn" style="background:#2f7cf6;color:#fff;border-color:#2f7cf6;">Update and Restart</span> installs it. The app closes and opens again after a few seconds.</li>
+    <li><span class="btn">Later</span> asks you again next time.</li>
+    <li><span class="btn">Skip This Version</span> waits for the version after this one.</li>
+  </ul>
+  <p>Your texts, notes and settings are kept.</p>
+</div></div>
+</div>
+<div>
+  <div class="dialog" style="width:250px;margin-top:0;"><div class="ic">讀</div><b>A new version of Classical Japanese Workbench is available</b><div class="msg">Version 1.2.1 is ready (you have 1.2.0).</div><div class="col"><span class="pri">Update and Restart</span><span>Later</span><span>Skip This Version</span></div></div>
+  <p class="illus-cap">Illustration — your version numbers will differ.</p>
+</div>
+</div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Check for a new version yourself</h3>
+  <p>Click <b>Classical Japanese Workbench</b> in the menu bar at the top of the screen. Choose <b>Check for Updates…</b>. If you already have the newest version, the app says so.</p>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>See which version you have</h3>
+  <p>Click <b>Classical Japanese Workbench</b> in the menu bar and choose <b>About Classical Japanese Workbench</b>. The version number is shown under the name. It helps to mention it when you ask someone for help.</p>
+</div></div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Read the licence and credits</h3>
+  <p>Click <b>Classical Japanese Workbench</b> in the menu bar and choose <b>License and Credits</b>. It shows the terms of use and lists the software the app includes, such as the character-recognition models.</p>
+</div></div>
+
+<div class="box cool"><h3>Test builds (for helpers only)</h3><p>The same menu has <b>Receive Test Builds</b>. With it on, you also get early versions that haven't been fully checked. Leave it off unless you have been asked to help test.</p></div>
+<div class="box cool"><h3>Getting help</h3><p>When you ask a colleague for help, a screenshot is the fastest way to explain a problem. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd>, then drag a box around the part of the screen you want. The picture appears on your Desktop. Mention your version number too (step 3 above).</p></div>
+</div>
+
+<!-- ============================== PART 11 ============================== -->
+<div class="part">
+<p class="part-label">Part 11</p>
+<h2>If something goes wrong</h2>
+<table style="font-size:9.5pt;">
+  <tr><th style="width:34%">Problem</th><th>What to do</th></tr>
+  <tr><td class="k">The app will not open</td><td>Repeat Part 1, step 5 (the Terminal line), then open it again. Still blocked? See Part 1, step 6: <b>System Settings ▸ Privacy &amp; Security ▸ Open Anyway</b>.</td></tr>
+  <tr><td class="k">Inspect or OCR does nothing</td><td>Wait a few seconds the first time. If it reports an error, repeat Part 1, step 5. Then quit the app (<kbd>⌘</kbd> <kbd>Q</kbd>) and open it again.</td></tr>
+  <tr><td class="k">I can't find the Sentence Editor</td><td>It is a separate window and may be behind the main window. Click <b>Window</b> in the menu bar at the top of the screen and choose it from the list, or click a sentence again.</td></tr>
+  <tr><td class="k">A PDF page looks blank</td><td>Click <b>Fit</b>. If the file is in iCloud Drive, make sure it is downloaded (Part 7, step 1).</td></tr>
+  <tr><td class="k">My dictionaries don't appear</td><td>Check that the folder contains files ending in .mdx. Then click <b>↻ Rescan</b> in <b>Dict ▸ Manage</b>. Check the access settings in Part 2.</td></tr>
+  <tr><td class="k">The AI says "No Key" or shows an error</td><td>Press <kbd>⌘</kbd> <kbd>,</kbd> and check for the green <b>Key in Keychain</b> label (Part 8). Paste the key again and click <b>Save</b>. Errors that mention "quota" or "billing" come from the AI company's account (Part 8, step 4).</td></tr>
+  <tr><td class="k">I can't type in the text</td><td>The text is locked. Click the padlock in the toolbar to unlock it.</td></tr>
+  <tr><td class="k">The text is too small or too large</td><td>Use <b>Aa</b> in the toolbar. In the Sentence Editor, use <b>A−</b> / <b>A+</b>.</td></tr>
+  <tr><td class="k">I closed a panel and can't find it</td><td>Use the toolbar buttons (<b>Notes</b>, <b>Dict</b>, <b>AI</b>, <b>Attachments</b>). ⚙ ▸ <b>Reset Panel Widths</b> restores the original layout.</td></tr>
+  <tr><td class="k">An update didn't install</td><td>Check your internet connection, then try <b>Check for Updates…</b> again (Part 10). If it keeps failing, download the newest .dmg (Part 1, step 2), install it the same way, and repeat Part 1, step 5. Your texts are kept.</td></tr>
+</table>
+
+<h3 class="sec">Keyboard shortcuts worth knowing</h3>
+<table class="keep" style="font-size:9.5pt;">
+  <tr><td class="k"><kbd>⌘</kbd> <kbd>N</kbd></td><td>New text</td><td class="k"><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo</td></tr>
+  <tr><td class="k"><kbd>⌘</kbd> <kbd>F</kbd></td><td>Search</td><td class="k"><kbd>⌘</kbd> <kbd>S</kbd></td><td>Save a full backup</td></tr>
+  <tr><td class="k"><kbd>⌘</kbd> <kbd>D</kbd></td><td>Look up the selected word</td><td class="k"><kbd>⌘</kbd> <kbd>3</kbd></td><td>Show / hide English</td></tr>
+  <tr><td class="k"><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>D</kbd></td><td>Dictionary window</td><td class="k"><kbd>⌘</kbd> <kbd>4</kbd></td><td>Show / hide attachments</td></tr>
+  <tr><td class="k"><kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>A</kbd></td><td>AI assistant</td><td class="k"><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>E</kbd></td><td>Export Word</td></tr>
+  <tr><td class="k"><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next sentence (in the Sentence Editor window)</td><td class="k"><kbd>⌘</kbd> <kbd>,</kbd></td><td>Settings</td></tr>
+</table>
+
+
+
+<p class="small" style="margin-top:14px;">Character recognition: NDL古典籍OCR-Lite © National Diet Library (NDL Lab), CC BY 4.0; SakanaAI/Metom, Apache License 2.0. Full list: Classical Japanese Workbench menu ▸ License and Credits. Screenshots show the app with its sample texts; the dictionary entries, dictionary names and facsimile page in the pictures are samples made for this guide. Pictures of macOS windows are illustrations. © 2026 the author of Classical Japanese Workbench.</p>
+</div>
+
+</body></html>

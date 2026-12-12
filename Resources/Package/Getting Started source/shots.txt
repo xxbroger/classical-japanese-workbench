@@ -1,0 +1,14 @@
+shot main main
+shot toolbar toolbar 262,0,1178,46
+shot filemenu filemenu 1120,0,320,360
+shot gear gear 0,540,300,360
+shot newtext newtext 375,172,690,555
+shot ctxmenu ctxmenu 0,180,360,200
+shot settingsai settingsai 390,118,660,560
+shot vault vault 405,128,630,170
+shot aipanel aipanel 1075,45,365,855
+shot dictmanage dictmanage 250,73,940,420
+shot dictquick dictquick 0,50,530,470
+shot editor editor 0,0,1440,400
+shot inspect viewer&inspect=1 262,45,780,855
+shot attach attach 345,290,750,320
