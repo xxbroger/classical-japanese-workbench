@@ -65,6 +65,19 @@ The workflows are in `.github/workflows/`. Through the device bridge Claude can'
 pushing them may be refused if the session's GitHub credentials lack the "workflow" permission. In that
 case, give the user the file and have them commit it.
 
+## The Windows app (separate repo): keep shared changes in step
+
+- The Windows app is built from the private repo `xxbroger/classical-japanese-workbench-web` (on the user's
+  Windows PC: `%USERPROFILE%\Projects\classical-japanese-workbench-web`, with this repo cloned next to it).
+  Its `CLAUDE.md` describes it; its interface is `src/`, an Electron app in `desktop/`.
+- `app.js`, `sources.js`, `export.js`, `dictionary.js`, `ai-agent.js`, `styles.css` and `index.html` exist in
+  both `Resources/WebUI/` here and `src/` there, differing only where an edition needs to. When a change here
+  isn't Mac-specific, port it to `src/` in that repo too (and the other way round), and tell the user. That
+  repo's `desktop/` tests (`npm.cmd test`, Windows only) check the Windows side.
+- The releases repo is shared. Windows releases are tagged `windows-v<version>` and carry
+  `…-windows-setup.exe` + `.sig`, signed with the same key. Mac scripts and the Mac updater ignore them; never
+  edit or delete them from here.
+
 ## Never
 
 - Commit or print the private key `~/.classical-japanese-workbench/release-signing-key`. It is also a
