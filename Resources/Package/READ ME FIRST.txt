@@ -32,8 +32,9 @@ Your data
 
 Updating
 --------
-Replace the app in Applications with the new version (then repeat step 2).
-Your library and settings are kept.
+The app checks for new versions by itself and asks before updating: click
+"Update and Restart". Your library and settings are kept, and you don't need to
+repeat step 2. To check yourself: Classical Japanese Workbench menu ▸ Check for Updates…
 
 Credits
 -------
