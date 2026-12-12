@@ -40,3 +40,12 @@ Credits
 NDL古典籍OCR-Lite © National Diet Library (NDL Lab), CC BY 4.0 — see the licence files
 inside the app (Contents/Resources/ndlkotenocr-lite).
 SakanaAI/Metom — Apache License 2.0.
+Full list and licences: Classical Japanese Workbench menu ▸ License and Credits.
+
+Licence
+-------
+© 2026 the author of Classical Japanese Workbench. All rights reserved.
+Free to download and use. Please don't redistribute, modify or sell it without permission;
+share the official download page instead:
+https://github.com/xxbroger/classical-japanese-workbench-releases
+Full terms: Classical Japanese Workbench menu ▸ License and Credits.

@@ -75,6 +75,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         aboutItem.target = self
         appMenu.addItem(aboutItem)
 
+        let legalItem = NSMenuItem(
+            title: "License and Credits",
+            action: #selector(showLicenseAndCredits(_:)),
+            keyEquivalent: ""
+        )
+        legalItem.target = self
+        appMenu.addItem(legalItem)
+
         let updateItem = NSMenuItem(
             title: "Check for Updates…",
             action: #selector(UpdateManager.checkForUpdatesFromMenu(_:)),
@@ -249,16 +257,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAboutPanel(_ sender: Any?) {
         let credits = NSAttributedString(
-            string: "Local single-user macOS workbench for reading, parsing, annotating, and translating Classical Japanese texts.\n\nData is stored locally in:\n\(StorageManager.shared.baseDirectoryURL.path)",
+            string: "Local single-user macOS workbench for reading, parsing, annotating, and translating Classical Japanese texts.\n\nFree to use; see License and Credits (app menu) for the terms and for the components by others it includes.\n\nData is stored locally in:\n\(StorageManager.shared.baseDirectoryURL.path)",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11.5),
                 .foregroundColor: NSColor.secondaryLabelColor
             ]
         )
+        // Version and copyright come from Info.plist (CFBundleShortVersionString, NSHumanReadableCopyright)
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Classical Japanese Workbench",
-            .applicationVersion: "1.0.0",
+            .applicationVersion: version,
             .credits: credits
         ])
+    }
+
+    /// Opens the licence and third-party credits shipped in WebUI (LICENSE.txt, THIRD-PARTY-NOTICES.txt;
+    /// the Windows app ships the same two files)
+    @objc private func showLicenseAndCredits(_ sender: Any?) {
+        guard let dir = MainWindowController.resolveWebUIDirectory() else { return }
+        for name in ["THIRD-PARTY-NOTICES.txt", "LICENSE.txt"] {
+            let url = dir.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) { NSWorkspace.shared.open(url) }
+        }
     }
 }
