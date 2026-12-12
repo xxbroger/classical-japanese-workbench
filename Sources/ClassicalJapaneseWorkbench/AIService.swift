@@ -31,6 +31,7 @@ final class AIService {
         var selectedModels: [String: String]
         var customBaseURL: String
         var antigravityPath: String?
+        var claudeCodePath: String?
     }
 
     enum AIError: Error, LocalizedError {
@@ -94,6 +95,24 @@ final class AIService {
                 "claude-sonnet-5-5-high",
                 "gemini-pro-orchestrator",
                 "auto"
+            ],
+            defaultBaseURL: "",
+            supportsVision: true
+        ),
+        ProviderDescriptor(
+            id: "claude_code",
+            name: "Claude Code (Local claude CLI)",
+            requiresKey: false,
+            defaultModel: "sonnet",
+            presetModels: [
+                "sonnet",
+                "opus",
+                "haiku",
+                "claude-opus-5-5",
+                "claude-sonnet-5-5",
+                "claude-haiku-5-5",
+                "claude-fable-5-2",
+                "default"
             ],
             defaultBaseURL: "",
             supportsVision: true
@@ -226,10 +245,80 @@ final class AIService {
                 activeProvider: "gemini",
                 selectedModels: defaults,
                 customBaseURL: "http://localhost:11434/v1",
-                antigravityPath: nil
+                antigravityPath: nil,
+                claudeCodePath: nil
             )
             saveConfigLocked()
         }
+    }
+
+    // MARK: - Claude Code CLI (claude) Discovery
+
+    private var claudeBinaryCache: [String: String] = [:]
+
+    /// Finds the standalone Claude Code CLI. The copy bundled inside the Claude desktop app is
+    /// deliberately not used: it has no sign-in of its own outside the desktop app.
+    func resolveClaudeCodeBinary(customPath: String?) -> String? {
+        let fm = FileManager.default
+        let trimmedCustom = (customPath ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cacheKey = trimmedCustom.isEmpty ? "__auto__" : trimmedCustom
+        lock.lock()
+        if let cached = claudeBinaryCache[cacheKey] {
+            lock.unlock()
+            return cached.isEmpty ? nil : cached
+        }
+        lock.unlock()
+
+        var resolved: String? = nil
+        if !trimmedCustom.isEmpty {
+            let expanded = (trimmedCustom as NSString).expandingTildeInPath
+            if fm.isExecutableFile(atPath: expanded) {
+                resolved = expanded
+            }
+        }
+
+        if resolved == nil {
+            let home = fm.homeDirectoryForCurrentUser.path
+            let candidates = [
+                "\(home)/.local/bin/claude",
+                "\(home)/.claude/local/claude",
+                "/opt/homebrew/bin/claude",
+                "/usr/local/bin/claude",
+                "\(home)/.npm-global/bin/claude",
+                "\(home)/.bun/bin/claude",
+                "\(home)/.volta/bin/claude"
+            ]
+            for c in candidates where fm.isExecutableFile(atPath: c) {
+                resolved = c
+                break
+            }
+        }
+
+        if resolved == nil {
+            let probe = Process()
+            probe.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            probe.arguments = ["-lc", "command -v claude"]
+            let outPipe = Pipe()
+            probe.standardOutput = outPipe
+            probe.standardError = FileHandle.nullDevice
+            probe.standardInput = FileHandle.nullDevice
+            do {
+                try probe.run()
+                let data = outPipe.fileHandleForReading.readDataToEndOfFile()
+                probe.waitUntilExit()
+                if probe.terminationStatus == 0 {
+                    let found = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !found.isEmpty && !found.contains("/Application Support/Claude/") && fm.isExecutableFile(atPath: found) {
+                        resolved = found
+                    }
+                }
+            } catch {}
+        }
+
+        lock.lock()
+        claudeBinaryCache[cacheKey] = resolved ?? ""
+        lock.unlock()
+        return resolved
     }
 
     // MARK: - Antigravity CLI (agy) Discovery
@@ -364,12 +453,17 @@ final class AIService {
         lock.unlock()
 
         let detectedAgy = resolveAntigravityBinary(customPath: snap.antigravityPath) ?? ""
+        let detectedClaude = resolveClaudeCodeBinary(customPath: snap.claudeCodePath) ?? ""
 
         let providerPayloads: [[String: Any]] = Self.providers.map { p in
             let hasKey = KeychainManager.shared.loadKey(for: p.id) != nil
             let masked = KeychainManager.shared.maskedPreview(for: p.id)
             let model = snap.selectedModels[p.id] ?? p.defaultModel
-            return [
+            // Local CLI providers use the same per-provider fields as the Windows app.
+            let cliCommand: String? = p.id == "antigravity" ? "agy" : (p.id == "claude_code" ? "claude" : nil)
+            let cliDetected = p.id == "antigravity" ? detectedAgy : (p.id == "claude_code" ? detectedClaude : "")
+            let cliCustom = p.id == "antigravity" ? (snap.antigravityPath ?? "") : (p.id == "claude_code" ? (snap.claudeCodePath ?? "") : "")
+            var entry: [String: Any] = [
                 "id": p.id,
                 "name": p.name,
                 "requiresKey": p.requiresKey,
@@ -380,6 +474,15 @@ final class AIService {
                 "defaultBaseURL": p.defaultBaseURL,
                 "supportsVision": p.supportsVision
             ]
+            if let cmd = cliCommand {
+                entry["isLocalCli"] = true
+                entry["cliCommand"] = cmd
+                entry["cliAvailable"] = !cliDetected.isEmpty
+                entry["cliDetectedPath"] = cliDetected
+                entry["cliCustomPath"] = cliCustom
+                entry["cliBridgeConnected"] = true // built in on the Mac: no separate bridge
+            }
+            return entry
         }
 
         return [
@@ -387,11 +490,13 @@ final class AIService {
             "customBaseURL": snap.customBaseURL,
             "antigravityPath": snap.antigravityPath ?? "",
             "antigravityDetectedPath": detectedAgy,
+            "claudeCodePath": snap.claudeCodePath ?? "",
+            "claudeCodeDetectedPath": detectedClaude,
             "providers": providerPayloads
         ]
     }
 
-    func updatePreferences(activeProvider: String?, providerModel: (String, String)?, customBaseURL: String?, antigravityPath: String? = nil) {
+    func updatePreferences(activeProvider: String?, providerModel: (String, String)?, customBaseURL: String?, antigravityPath: String? = nil, claudeCodePath: String? = nil) {
         lock.lock()
         if let ap = activeProvider, Self.providers.contains(where: { $0.id == ap }) {
             config.activeProvider = ap
@@ -405,6 +510,10 @@ final class AIService {
         if let agyPath = antigravityPath {
             let trimmed = agyPath.trimmingCharacters(in: .whitespacesAndNewlines)
             config.antigravityPath = trimmed.isEmpty ? nil : trimmed
+        }
+        if let ccPath = claudeCodePath {
+            let trimmed = ccPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            config.claudeCodePath = trimmed.isEmpty ? nil : trimmed
         }
         saveConfigLocked()
         lock.unlock()
@@ -438,6 +547,13 @@ final class AIService {
             }
             let liveModels = try await fetchAntigravityCLIModels(binaryPath: agyBin)
             return liveModels.isEmpty ? desc.presetModels : liveModels
+        }
+        if pid == "claude_code" {
+            // The claude CLI has no command that lists models; it takes aliases and full model IDs.
+            guard resolveClaudeCodeBinary(customPath: snap.claudeCodePath) != nil else {
+                throw AIError.invalidEndpoint(Self.claudeCodeNotFoundMessage)
+            }
+            return desc.presetModels
         }
 
         let apiKey = KeychainManager.shared.loadKey(for: pid) ?? ""
@@ -532,6 +648,11 @@ final class AIService {
                 throw AIError.invalidEndpoint("Antigravity CLI (agy) was not found. Install Antigravity CLI and run `agy` once in Terminal to sign in, or set the binary path in Settings (⌘,).")
             }
             res = try await callAntigravityCLI(binaryPath: agyBin, model: model, systemPrompt: systemPrompt, messages: messages)
+        case "claude_code":
+            guard let claudeBin = resolveClaudeCodeBinary(customPath: snap.claudeCodePath) else {
+                throw AIError.invalidEndpoint(Self.claudeCodeNotFoundMessage)
+            }
+            res = try await callClaudeCodeCLI(binaryPath: claudeBin, model: model, systemPrompt: systemPrompt, messages: messages)
         case "gemini":
             res = try await callGemini(apiKey: apiKey, baseURL: desc.defaultBaseURL, model: model, systemPrompt: systemPrompt, messages: messages, temperature: temperature)
         case "anthropic":
@@ -835,6 +956,205 @@ final class AIService {
                 } else {
                     continuation.resume(throwing: AIError.emptyResponse("Antigravity CLI returned empty output. Try running `agy -p \"hello\"` in Terminal to verify your sign-in session."))
                 }
+            }
+        }
+    }
+
+    static let claudeCodeNotFoundMessage = "Claude Code CLI (claude) was not found. Install it in Terminal with `curl -fsSL https://claude.ai/install.sh | bash`, run `claude` once to sign in, or set the binary path in Settings (⌘,). (The copy inside the Claude desktop app can't be used on its own.)"
+
+    private func callClaudeCodeCLI(
+        binaryPath: String,
+        model: String,
+        systemPrompt: String,
+        messages: [ChatMessage]
+    ) async throws -> (reply: String, truncated: Bool, finishReason: String) {
+        return try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let fm = FileManager.default
+                let workDir = fm.temporaryDirectory.appendingPathComponent("cjw_claude_\(UUID().uuidString)", isDirectory: true)
+                try? fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+                defer { try? fm.removeItem(at: workDir) }
+
+                // Page images are staged as files; Claude Code looks at them with its Read tool.
+                var imageFiles: [String] = []
+                var expectedImages = 0
+                for msg in messages {
+                    for img in msg.images {
+                        expectedImages += 1
+                        if let rawData = Data(base64Encoded: img.base64Data), !rawData.isEmpty {
+                            let ext = img.mimeType.contains("jpeg") ? "jpg" : "png"
+                            let filename = "page_\(imageFiles.count + 1).\(ext)"
+                            let fileURL = workDir.appendingPathComponent(filename)
+                            if (try? rawData.write(to: fileURL, options: .atomic)) != nil {
+                                imageFiles.append(fileURL.path)
+                            }
+                        }
+                    }
+                }
+                if expectedImages > 0 && imageFiles.isEmpty {
+                    continuation.resume(throwing: AIError.invalidEndpoint("Could not stage PDF page image(s) for Claude Code CLI."))
+                    return
+                }
+
+                var sysSections: [String] = []
+                sysSections.append("You are the AI assistant inside Classical Japanese Workbench, running headless. Do not write or edit files and do not run commands. \(imageFiles.isEmpty ? "Answer" : "Use the Read tool only to look at the attached page image files, then answer") directly with your final reply text, following the instructions below exactly.")
+                if !systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sysSections.append(systemPrompt)
+                }
+                let sysFile = workDir.appendingPathComponent("system_prompt.txt")
+                let promptFile = workDir.appendingPathComponent("prompt_input.txt")
+
+                var sections: [String] = []
+                if !imageFiles.isEmpty {
+                    sections.append("[Attached page images — read every one of these files before answering]\n" + imageFiles.joined(separator: "\n"))
+                }
+                if messages.count == 1, let only = messages.first {
+                    sections.append(only.text)
+                } else {
+                    let transcript = messages.map { m in
+                        let speaker = m.role == "assistant" ? "Assistant" : "User"
+                        return "\(speaker):\n\(m.text)"
+                    }.joined(separator: "\n\n---\n\n")
+                    sections.append("[Conversation so far — write the next Assistant reply]\n\(transcript)")
+                }
+                do {
+                    try sysSections.joined(separator: "\n\n").write(to: sysFile, atomically: true, encoding: .utf8)
+                    try sections.joined(separator: "\n\n").write(to: promptFile, atomically: true, encoding: .utf8)
+                } catch {
+                    continuation.resume(throwing: AIError.invalidEndpoint("Could not write the prompt for Claude Code CLI: \(error.localizedDescription)"))
+                    return
+                }
+
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: binaryPath)
+                proc.currentDirectoryURL = workDir
+
+                var args = [
+                    "-p",
+                    "--output-format", "json",
+                    "--system-prompt-file", sysFile.path,
+                    "--tools", imageFiles.isEmpty ? "" : "Read",
+                    "--strict-mcp-config",
+                    "--disable-slash-commands",
+                    "--no-session-persistence"
+                ]
+                if !imageFiles.isEmpty {
+                    args.append(contentsOf: ["--allowedTools", "Read"])
+                }
+                let cleanModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !cleanModel.isEmpty && !["auto", "default"].contains(cleanModel.lowercased()) {
+                    args.append(contentsOf: ["--model", cleanModel])
+                }
+                proc.arguments = args
+
+                var env = ProcessInfo.processInfo.environment
+                let home = fm.homeDirectoryForCurrentUser.path
+                let extraPaths = [
+                    "\(home)/.local/bin",
+                    "/opt/homebrew/bin",
+                    "/usr/local/bin",
+                    "/usr/bin",
+                    "/bin"
+                ].joined(separator: ":")
+                env["PATH"] = extraPaths + (env["PATH"].map { ":\($0)" } ?? "")
+                env["NO_COLOR"] = "1"
+                // If the app was itself started from a Claude Code session, don't let the child think it is nested.
+                env.removeValue(forKey: "CLAUDECODE")
+                env.removeValue(forKey: "CLAUDE_CODE_ENTRYPOINT")
+                proc.environment = env
+
+                guard let stdinHandle = FileHandle(forReadingAtPath: promptFile.path) else {
+                    continuation.resume(throwing: AIError.invalidEndpoint("Could not open the prompt for Claude Code CLI."))
+                    return
+                }
+                defer { try? stdinHandle.close() }
+                let outPipe = Pipe()
+                let errPipe = Pipe()
+                proc.standardOutput = outPipe
+                proc.standardError = errPipe
+                proc.standardInput = stdinHandle
+
+                let cancelId = UUID().uuidString
+                let cancelLock = NSLock()
+                var userCancelled = false
+                self.registerCancelHandler(cancelId) {
+                    cancelLock.lock()
+                    userCancelled = true
+                    cancelLock.unlock()
+                    if proc.isRunning { proc.terminate() }
+                }
+                defer { self.unregisterCancelHandler(cancelId) }
+
+                let outData: Data
+                let errData: Data
+                let timedOut: Bool
+                do {
+                    let ran = try Self.runProcessSafely(proc, outPipe: outPipe, errPipe: errPipe, timeoutSeconds: 600)
+                    outData = ran.outData
+                    errData = ran.errData
+                    timedOut = ran.timedOut
+                } catch {
+                    continuation.resume(throwing: AIError.invalidEndpoint("Could not launch Claude Code CLI at \(binaryPath): \(error.localizedDescription)"))
+                    return
+                }
+
+                cancelLock.lock()
+                let wasCancelled = userCancelled
+                cancelLock.unlock()
+                if wasCancelled {
+                    continuation.resume(throwing: AIError.cancelled)
+                    return
+                }
+
+                let outStr = (String(data: outData, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let errStr = (String(data: errData, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+                if timedOut {
+                    let modelTag = cleanModel.isEmpty ? "default" : cleanModel
+                    continuation.resume(throwing: AIError.httpError(408, "Claude Code CLI timed out after 10 minutes (model: \(modelTag)). Try a faster model such as sonnet or haiku."))
+                    return
+                }
+
+                // --output-format json prints one result object (the last JSON line, if anything else came first).
+                var resultObj: [String: Any]? = nil
+                for rawLine in outStr.components(separatedBy: .newlines).reversed() {
+                    let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard line.hasPrefix("{"), let d = line.data(using: .utf8),
+                          let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                    resultObj = obj
+                    break
+                }
+                if resultObj == nil, let d = outStr.data(using: .utf8) {
+                    resultObj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+                }
+
+                if let obj = resultObj {
+                    let text = ((obj["result"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let isError = (obj["is_error"] as? Bool) ?? false
+                    if isError {
+                        let apiErr = (obj["api_error"] as? String) ?? ""
+                        var detail = text.isEmpty ? ((obj["subtype"] as? String) ?? "unknown error") : text
+                        if apiErr == "no_credential" || detail.lowercased().contains("not logged in") {
+                            detail += " — run `claude` once in Terminal and sign in."
+                        }
+                        continuation.resume(throwing: AIError.httpError(Int(proc.terminationStatus), "Claude Code CLI error: \(String(detail.prefix(380)))"))
+                        return
+                    }
+                    if !text.isEmpty {
+                        let subtype = (obj["subtype"] as? String) ?? ""
+                        let stop = (obj["stop_reason"] as? String) ?? ""
+                        let truncated = stop == "max_tokens" || subtype == "error_max_turns"
+                        continuation.resume(returning: (text, truncated, truncated ? "length" : "stop"))
+                        return
+                    }
+                }
+
+                if proc.terminationStatus != 0 {
+                    let detail = !errStr.isEmpty ? errStr : (!outStr.isEmpty ? outStr : "Exit status \(proc.terminationStatus). Make sure you ran `claude` once in Terminal to sign in.")
+                    continuation.resume(throwing: AIError.httpError(Int(proc.terminationStatus), "Claude Code CLI failed: \(String(detail.prefix(380)))"))
+                    return
+                }
+                continuation.resume(throwing: AIError.emptyResponse("Claude Code CLI returned no reply. Try running `claude -p \"hello\"` in Terminal to check your sign-in."))
             }
         }
     }

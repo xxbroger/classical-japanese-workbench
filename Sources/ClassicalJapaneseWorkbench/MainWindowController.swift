@@ -93,6 +93,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// The Settings row of a local CLI provider sends its binary path as `cliPath` with `provider`.
+    static func cliPathArgument(_ body: [String: Any], for providerId: String) -> String? {
+        guard (body["provider"] as? String) == providerId else { return nil }
+        return body["cliPath"] as? String
+    }
+
     private func setupWebView() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -516,7 +522,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                 activeProvider: nil,
                 providerModel: (body["model"] as? String).map { (provider, $0) },
                 customBaseURL: body["customBaseURL"] as? String,
-                antigravityPath: body["antigravityPath"] as? String
+                antigravityPath: (body["antigravityPath"] as? String) ?? Self.cliPathArgument(body, for: "antigravity"),
+                claudeCodePath: Self.cliPathArgument(body, for: "claude_code")
             )
             replyHandler(AIService.shared.getConfigPayload(), nil)
 
@@ -534,12 +541,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                 provModel = (pid, m)
             }
             let customURL = body["customBaseURL"] as? String
-            let agyPath = body["antigravityPath"] as? String
+            let agyPath = (body["antigravityPath"] as? String) ?? Self.cliPathArgument(body, for: "antigravity")
             AIService.shared.updatePreferences(
                 activeProvider: activeProv,
                 providerModel: provModel,
                 customBaseURL: customURL,
-                antigravityPath: agyPath
+                antigravityPath: agyPath,
+                claudeCodePath: Self.cliPathArgument(body, for: "claude_code")
             )
             replyHandler(AIService.shared.getConfigPayload(), nil)
 

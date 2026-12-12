@@ -120,12 +120,14 @@ async function saveAiProviderKeyFromSettings(providerId) {
   const modelInp = document.getElementById(`ai_model_inp_${providerId}`);
   const customUrlInp = document.getElementById("ai_custom_url_inp");
   const agyPathInp = document.getElementById("ai_antigravity_path_inp");
+  const cliPathInp = document.getElementById(`ai_cli_path_inp_${providerId}`);
   const statusEl = document.getElementById(`ai_key_status_${providerId}`);
 
   const rawKey = keyInp ? keyInp.value.trim() : "";
   const modelVal = modelInp ? modelInp.value.trim() : "";
   const customBaseURL = customUrlInp ? customUrlInp.value.trim() : undefined;
   const antigravityPath = agyPathInp ? agyPathInp.value.trim() : undefined;
+  const cliPath = cliPathInp ? cliPathInp.value.trim() : undefined;
 
   if (!nativeBridge.isAvailable) return;
   try {
@@ -144,7 +146,8 @@ async function saveAiProviderKeyFromSettings(providerId) {
         provider: providerId,
         model: modelVal || undefined,
         customBaseURL,
-        antigravityPath
+        antigravityPath,
+        cliPath
       });
     }
     applyAiConfigPayload(cfg);
@@ -3165,12 +3168,17 @@ function renderAiAgentTranscript() {
 function buildAiSettingsSectionHtml() {
   const provRows = aiState.providers.map(p => {
     const safeId = escapeHtml(p.id).replace(/'/g, "\\'");
-    const isAgy = p.id === "antigravity";
+    const isLocalCli = Boolean(p.isLocalCli) || p.id === "antigravity";
+    const cliCmd = p.cliCommand || (p.id === "antigravity" ? "agy" : p.id);
     let badge;
-    if (isAgy) {
-      badge = aiState.antigravityDetectedPath
-        ? `<span class="ai-key-pill is-ok" title="${escapeHtml(aiState.antigravityDetectedPath)}">agy CLI Ready</span>`
-        : `<span class="ai-key-pill">agy CLI Not Found</span>`;
+    if (isLocalCli) {
+      if (p.cliAvailable) {
+        badge = `<span class="ai-key-pill is-ok" title="${escapeHtml(p.cliDetectedPath || "")}">${escapeHtml(cliCmd)} CLI Ready</span>`;
+      } else if (p.cliBridgeConnected) {
+        badge = `<span class="ai-key-pill">${escapeHtml(cliCmd)} CLI Not Found</span>`;
+      } else {
+        badge = `<span class="ai-key-pill">Bridge Offline</span>`;
+      }
     } else if (!p.requiresKey) {
       badge = `<span class="ai-key-pill is-ok">Local / Optional Key</span>`;
     } else if (p.hasKey) {
@@ -3179,8 +3187,8 @@ function buildAiSettingsSectionHtml() {
       badge = `<span class="ai-key-pill">No Key</span>`;
     }
 
-    const leftInputHtml = isAgy
-      ? `<input type="text" id="ai_antigravity_path_inp" value="${escapeHtml(aiState.antigravityPath || "")}" placeholder="${aiState.antigravityDetectedPath ? "Auto: " + escapeHtml(aiState.antigravityDetectedPath) : "Path to agy binary (auto-detected if in PATH)…"}" style="padding:5px 8px;font-size:12px;border:1px solid var(--border-strong);border-radius:6px;">`
+    const leftInputHtml = isLocalCli
+      ? `<input type="text" id="ai_cli_path_inp_${escapeHtml(p.id)}" value="${escapeHtml(p.cliCustomPath || "")}" placeholder="${p.cliDetectedPath ? "Auto: " + escapeHtml(p.cliDetectedPath) : "Optional path to " + escapeHtml(cliCmd) + " binary (auto-detected)…"}" style="padding:5px 8px;font-size:12px;border:1px solid var(--border-strong);border-radius:6px;">`
       : `<input type="password" id="ai_key_inp_${escapeHtml(p.id)}" placeholder="${p.hasKey ? "Enter new key to replace…" : (p.requiresKey ? "Paste API key (saved in Keychain)…" : "Optional Bearer key…")}" style="padding:5px 8px;font-size:12px;border:1px solid var(--border-strong);border-radius:6px;">`;
 
     return `
@@ -3192,7 +3200,7 @@ function buildAiSettingsSectionHtml() {
           </label>
           ${badge}
         </div>
-        ${isAgy ? `<div class="settings-card-sub" style="margin-top:-2px;">Uses your signed-in local <code>agy</code> CLI session — no API key needed. Run <code>agy</code> once in Terminal to sign in.</div>` : ""}
+        ${isLocalCli ? `<div class="settings-card-sub" style="margin-top:-2px;">Uses your signed-in local <code>${escapeHtml(cliCmd)}</code> CLI session — no API key needed. Run <code>${escapeHtml(cliCmd)}</code> once in Terminal to sign in.${cliCmd === "claude" ? ` To install it: <code>curl -fsSL https://claude.ai/install.sh | bash</code> (the copy inside the Claude desktop app can't be used on its own).` : ""}</div>` : ""}
         ${p.id === "custom" ? `
           <input type="text" id="ai_custom_url_inp" value="${escapeHtml(aiState.customBaseURL)}" placeholder="Base URL (e.g. http://localhost:11434/v1)" style="padding:5px 8px;font-size:12px;border:1px solid var(--border-strong);border-radius:6px;">
         ` : ""}
@@ -3205,7 +3213,7 @@ function buildAiSettingsSectionHtml() {
           <div style="display:inline-flex;gap:4px;">
             <button type="button" class="btn btn-sm active" onclick="saveAiProviderKeyFromSettings('${safeId}')">Save</button>
             <button type="button" class="btn btn-sm ai-fetch-models-btn" onclick="fetchLiveModelsForProvider('${safeId}', this)" title="Fetch available models">Models</button>
-            ${(!isAgy && p.hasKey) ? `<button type="button" class="btn btn-sm" onclick="clearAiProviderKeyFromSettings('${safeId}')" title="Remove key from Keychain">✕</button>` : ""}
+            ${(!isLocalCli && p.hasKey) ? `<button type="button" class="btn btn-sm" onclick="clearAiProviderKeyFromSettings('${safeId}')" title="Remove key from Keychain">✕</button>` : ""}
           </div>
         </div>
       </div>
