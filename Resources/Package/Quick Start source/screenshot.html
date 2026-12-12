@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;padding:0;overflow:hidden;background:#fff}
+iframe{border:0;width:1440px;height:900px;display:block}
+.b{position:absolute;width:46px;height:46px;border-radius:50%;background:#c0392b;color:#fff;font:700 26px/46px -apple-system,Helvetica,Arial;text-align:center;box-shadow:0 0 0 4px #fff,0 3px 10px rgba(0,0,0,.35);z-index:9}
+.r{position:absolute;border:4px solid #c0392b;border-radius:10px;z-index:8}
+</style></head><body>
+<iframe id="f" src="../../WebUI/index.html"></iframe>
+<script>
+const f=document.getElementById('f');
+function badge(n,x,y){const d=document.createElement('div');d.className='b';d.textContent=n;d.style.left=(x-23)+'px';d.style.top=(y-23)+'px';document.body.appendChild(d);}
+function ring(r,pad){const d=document.createElement('div');d.className='r';d.style.left=(r.left-pad)+'px';d.style.top=(r.top-pad)+'px';d.style.width=(r.width+2*pad-8)+'px';d.style.height=(r.height+2*pad-8)+'px';document.body.appendChild(d);}
+f.onload=()=>setTimeout(()=>{
+  const D=f.contentDocument, q=s=>D.querySelector(s).getBoundingClientRect();
+  const sb=q('#sidebar'), nr=q('#notesRail'), dict=q('#dictPanelToggleBtn'), file=q('#exportMenuBtn');
+  const eng=D.querySelector('[title^="Show/Hide parallel English"]').getBoundingClientRect();
+  const att=D.querySelector('[title^="Show/Hide Attachments Viewer"]').getBoundingClientRect();
+  const txt=D.querySelector('[title="Add a new text to Library (⌘N)"]').getBoundingClientRect();
+  badge(1, sb.right-40, 300);
+  badge(2, (sb.right+nr.left)/2, 480);
+  ring({left:eng.left,top:eng.top,width:att.right-eng.left,height:eng.height},5); badge(3, (eng.left+att.right)/2, eng.bottom+36);
+  ring({left:dict.left,top:dict.top,width:file.right-dict.left,height:dict.height},5); badge(4, dict.left-36, dict.top+dict.height/2);
+  badge(5, nr.left, 480);
+  ring(txt,5); badge(6, txt.right+34, txt.top+txt.height/2);
+  document.title='ready';
+},1500);
+</script></body></html>

@@ -1,7 +1,7 @@
 Classical Japanese Workbench — installation
 ===========================================
 
-Two guides are included: "Quick Start.pdf" (two pages) and "Getting Started Guide.pdf"
+Two guides are included: "Quick Start.pdf" (three pages) and "Getting Started Guide.pdf"
 (step by step, with pictures).
 
 Requirements: a Mac with Apple Silicon (M1 or later), macOS 13 Ventura or newer.

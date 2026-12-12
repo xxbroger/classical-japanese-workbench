@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Classical Japanese Workbench · Quick Start</title>
+<style>
+@page { size: Letter; margin: 0.55in 0.6in 0.6in; }
+:root { --ink:#1d2433; --muted:#5d6472; --navy:#26365a; --red:#c0392b; --line:#1d2433; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: "Inter", -apple-system, "Helvetica Neue", "Hiragino Sans", sans-serif; color:var(--ink); font-size:10.6pt; line-height:1.5; }
+.jp { font-family: "Hiragino Mincho ProN", "Hiragino Sans", serif; }
+header { display:flex; gap:14px; align-items:center; margin-bottom:6px; }
+.logo { width:52px; height:52px; border-radius:12px; background:var(--red); color:#fff; font:600 30px/52px "Hiragino Mincho ProN", serif; text-align:center; flex:none; }
+h1 { font-size:25pt; margin:0; line-height:1.1; }
+.sub { color:var(--muted); font-size:11pt; }
+.intro { color:var(--muted); margin:4px 0 12px; }
+h2 { font-size:13.5pt; margin:16px 0 8px; padding-bottom:4px; border-bottom:2.5px solid var(--line); break-after:avoid; }
+.step { display:flex; gap:12px; margin:9px 0; break-inside:avoid; }
+.num { flex:none; width:25px; height:25px; border-radius:50%; background:var(--navy); color:#fff; font-weight:700; font-size:10.5pt; text-align:center; line-height:25px; margin-top:1px; }
+.step h3 { font-size:11.2pt; margin:0 0 2px; }
+.step p { margin:0; }
+kbd { display:inline-block; font-family:inherit; font-size:9pt; font-weight:600; padding:0 6px; line-height:17px; border:1px solid #c9ccd3; border-bottom-width:2px; border-radius:4px; background:#fafafa; }
+.btn { display:inline-block; font-size:9pt; font-weight:600; padding:0 7px; line-height:18px; border:1px solid #c9ccd3; border-radius:5px; background:#fff; white-space:nowrap; }
+.btn.dark { background:var(--navy); color:#fff; border-color:var(--navy); }
+.code { background:#1f2430; color:#eef1f6; font-family: Menlo, monospace; font-size:9.2pt; padding:9px 12px; border-radius:7px; margin:6px 0; word-break:break-all; }
+.shot { width:80%; border:1px solid #d6d8de; border-radius:8px; display:block; margin:6px auto 6px; }
+.callouts { display:grid; grid-template-columns:1fr 1fr; gap:3px 18px; font-size:9.8pt; line-height:1.4; }
+.c { display:flex; gap:7px; align-items:baseline; }
+.dot { flex:none; width:18px; height:18px; border-radius:50%; background:var(--red); color:#fff; font-weight:700; font-size:9pt; line-height:18px; text-align:center; }
+.cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.card { border:1px solid #e2ddd0; background:#fbfaf6; border-radius:9px; padding:7px 10px; break-inside:avoid; }
+.card h3 { margin:0 0 3px; font-size:10.2pt; }
+.card p { margin:0; font-size:9.4pt; line-height:1.42; }
+.box { border-left:4px solid; border-radius:6px; padding:8px 13px; margin:10px 0; break-inside:avoid; }
+.box h3 { margin:0 0 2px; font-size:10.5pt; }
+.box p { margin:0; }
+.box.warm { background:#fbf0e6; border-color:#e0a066; }
+.box.cool { background:#edf1f6; border-color:#8ea6c8; }
+.box.green { background:#eef6ee; border-color:#7fb47f; }
+.page2 { break-before:page; }
+.small { font-size:9.6pt; color:var(--muted); }
+</style></head>
+<body>
+
+<header>
+  <div class="logo">讀</div>
+  <div>
+    <h1>Quick Start</h1>
+    <div class="sub">Classical Japanese Workbench · from download to your first translation in about 15 minutes</div>
+  </div>
+</header>
+<p class="intro">This guide gets you going. For more detail, open the <b>Getting Started Guide</b>, which came in the same download as the app.</p>
+
+<h2>Part A — Get the app running (do this once)</h2>
+
+<div class="step"><div class="num">1</div><div>
+  <h3>Check that your Mac can run it</h3>
+  <p>Click the Apple logo in the top-left corner of the screen and choose <b>About This Mac</b>. Next to <b>Chip</b> it should say <b>Apple M1, M2, M3</b> or newer. If it says <b>Intel</b>, the app won't work on that Mac. The <b>macOS</b> number shown there must be <b>13</b> or higher.</p>
+</div></div>
+
+<div class="step"><div class="num">2</div><div>
+  <h3>Copy the app into Applications</h3>
+  <p>Double-click the file ending in <b>.dmg</b> (it's probably in your <b>Downloads</b> folder). A window opens. Drag the red app icon onto the blue <b>Applications</b> folder and wait for the copying to finish.</p>
+  <p class="small">Don't have the file yet? Go to <b>github.com/xxbroger/classical-japanese-workbench-releases</b>, click <b>latest Mac release</b>, then click the file ending in <b>.dmg</b>.</p>
+</div></div>
+
+<div class="step"><div class="num">3</div><div>
+  <h3>Tell your Mac the app is safe</h3>
+  <p>Your Mac is careful with apps that don't come from the App Store, so you need to approve this one. Press <kbd>⌘</kbd> <kbd>Space</kbd>, type <b>Terminal</b>, and press <kbd>Return</kbd>. Copy the line below, paste it into the Terminal window with <kbd>⌘</kbd> <kbd>V</kbd>, and press <kbd>Return</kbd>:</p>
+  <div class="code">xattr -dr com.apple.quarantine "/Applications/Classical Japanese Workbench.app"</div>
+  <p>If nothing seems to happen, it worked. You can close Terminal.</p>
+</div></div>
+
+<div class="step"><div class="num">4</div><div>
+  <h3>Open the app</h3>
+  <p>Go to <b>Applications</b> and double-click <b>Classical Japanese Workbench</b>. If your Mac asks whether the app may open a folder (such as Documents), click <span class="btn">Allow</span>. That just lets it read the files you choose.</p>
+</div></div>
+
+<div class="box green">
+  <h3>New versions arrive by themselves</h3>
+  <p>The app checks for new versions on its own. When it asks, click <span class="btn">Update and Restart</span>. Your texts and settings are kept, and you <b>don't</b> need to repeat step 3. To check yourself, click <b>Classical Japanese Workbench</b> in the menu bar at the top of the screen and choose <b>Check for Updates…</b></p>
+</div>
+
+<div class="page2"><h2 style="margin-top:0">Part B — Find your way around</h2>
+<img class="shot" src="app.png" alt="The main window">
+<div class="callouts">
+  <div class="c"><span class="dot">1</span><span><b>Your texts</b> are listed on the left. Click one to open it.</span></div>
+  <div class="c"><span class="dot">2</span><span>The <b>text</b> is shown in the middle, in vertical writing.</span></div>
+  <div class="c"><span class="dot">3</span><span><b>English</b> and <b>Attachments</b> show your translation and your scans next to the text.</span></div>
+  <div class="c"><span class="dot">4</span><span><b>Dict</b> (dictionary), <b>AI</b>, <b>Notes</b>, and the <b>File</b> menu for saving and exporting.</span></div>
+  <div class="c"><span class="dot">5</span><span>Your <b>notes</b> are on the right.</span></div>
+  <div class="c"><span class="dot">6</span><span><b>Text</b> adds a new text to your library.</span></div>
+</div>
+
+<h2>Part C — Five things to try first</h2>
+<p style="margin:0 0 9px;">The app comes with a few sample texts, so you can experiment without breaking anything. Everything saves automatically, and <kbd>⌘</kbd> <kbd>Z</kbd> undoes a mistake.</p>
+<div class="cards">
+  <div class="card"><h3>1. Add your own text</h3>
+    <p>Click <span class="btn">Text</span> at the bottom left. Type a title, paste the original text into the big box (leave an empty line between paragraphs), and click <span class="btn dark">Create Text</span>.</p></div>
+  <div class="card"><h3>2. Work on one sentence</h3>
+    <p>Click any sentence. The <b>Sentence Editor</b> opens in its own window. Type the <span class="jp">原文</span>, English or <span class="jp">書き下し</span> there. The <kbd>←</kbd> <kbd>→</kbd> keys move to the previous or next sentence. Close it with the red button at its top-left corner.</p></div>
+  <div class="card"><h3>3. Look at a facsimile</h3>
+    <p>Click <span class="btn">+ Attach File</span> above the text and choose a PDF or scanned images. Click <span class="btn">Attachments</span> at the top to see the pages next to the text.</p></div>
+  <div class="card"><h3>4. Read a hard character</h3>
+    <p>In the scan, click <span class="btn">🔍 Inspect</span>, then drag a box around the character. The app suggests what it probably is. It works without the internet.</p></div>
+  <div class="card"><h3>5. Look up a word</h3>
+    <p>First link your dictionaries (MDict <b>.mdx</b> files): <span class="btn">Dict</span> ▸ <b>Manage</b> ▸ <span class="btn dark">+ Add Dictionary Folder…</span>. Then select a word in the text and press <kbd>⌘</kbd> <kbd>D</kbd>.</p></div>
+  <div class="card"><h3>Bonus: save a copy</h3>
+    <p><span class="btn">File</span> ▸ <b>Export Word (.docx)</b> makes a Word file with your notes as footnotes. <span class="btn">File</span> ▸ <b>Save Full Backup (.json)</b> keeps a copy of everything. It's a good idea to do this every week.</p></div>
+</div>
+
+</div>
+<div class="page2"><h2 style="margin-top:0">Part D — Turn on the AI helper (optional)</h2>
+<p style="margin:0 0 4px;">The AI can draft <span class="jp">書き下し</span> and translations, read text from PDF pages, and explain grammar. To use it, you need a personal <b>API key</b>, which is like a password that connects the app to an AI company. Google Gemini is the easiest to set up:</p>
+
+<div class="step"><div class="num">1</div><div><p>In your web browser, go to <b>aistudio.google.com/app/apikey</b>, sign in with a Google account, click <b>Create API key</b>, then click <b>Copy</b>.</p></div></div>
+<div class="step"><div class="num">2</div><div><p>In the app, press <kbd>⌘</kbd> <kbd>,</kbd> to open Settings. Make sure the round button next to <b>Google Gemini</b> is selected. Paste the key into the box under it and click <span class="btn dark">Save</span>. A green label, <b>Key in Keychain</b>, means it worked.</p></div></div>
+<div class="step"><div class="num">3</div><div><p>Click <span class="btn">AI</span> at the top, type a question, and press <kbd>Return</kbd>. You can also click <span class="btn">✦ AI Draft</span> in the Sentence Editor.</p></div></div>
+
+<p class="small" style="margin:6px 0 0;">Already use <b>Claude Code</b> or <b>Google Antigravity</b> on this Mac? Then you don't need a key: in the same Settings list, select it instead. It must be installed and signed in first.</p>
+
+<div class="box warm">
+  <h3>Good to know</h3>
+  <p>Using the AI may cost a small amount of money, which the AI company charges to your account. The passages you ask about are sent to that company. The AI also makes mistakes, so always check its work. Keep your key private, like a password.</p>
+</div>
+
+<div class="box cool">
+  <h3>Stuck?</h3>
+  <p>If the app won't open, or the character reader doesn't work, repeat step 3 in Part A. To see which version you have, click <b>Classical Japanese Workbench</b> in the menu bar and choose <b>About Classical Japanese Workbench</b>. For everything else, see the <b>Getting Started Guide</b>, which has a troubleshooting section at the end.</p>
+</div>
+</div>
+</body></html>
