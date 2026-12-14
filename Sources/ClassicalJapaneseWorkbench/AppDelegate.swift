@@ -257,7 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAboutPanel(_ sender: Any?) {
         let credits = NSAttributedString(
-            string: "Local single-user macOS workbench for reading, parsing, annotating, and translating Classical Japanese texts.\n\nFree to use; see License and Credits (app menu) for the terms and for the components by others it includes.\n\nData is stored locally in:\n\(StorageManager.shared.baseDirectoryURL.path)",
+            string: "Local single-user macOS workbench for reading, parsing, annotating, and translating Classical Japanese texts.\n\nOpen source under the MIT License; see License and Credits (app menu) for the terms and for the components by others it includes.\n\nData is stored locally in:\n\(StorageManager.shared.baseDirectoryURL.path)",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11.5),
                 .foregroundColor: NSColor.secondaryLabelColor

@@ -2,8 +2,8 @@ Classical Japanese Workbench — Third-party notices and credits
 ==============================================================
 
 Classical Japanese Workbench (Windows and Mac) includes the components below, made by others. Each
-remains under its own licence; the Classical Japanese Workbench licence (LICENSE) does not apply to them.
-We are grateful to their authors.
+remains under its own licence; the Classical Japanese Workbench licence (LICENSE, the MIT License) does not
+apply to them. We are grateful to their authors.
 
 Dictionaries, AI services and the optional command-line AI tools are not part of the software: you add or
 connect them yourself, under their own terms.
@@ -32,6 +32,28 @@ Pillow (image resampling)
   contributors. Licence: MIT-CMU (HPND). https://github.com/python-pillow/Pillow
   The crop OCR reproduces Pillow 11.3's bicubic resize so that both apps read crops identically.
   The Mac app also includes Pillow itself (see below).
+
+
+SAMPLE TEXTS (the built-in sample library, in both apps)
+--------------------------------------------------------
+
+The sample passages from 日本霊異記 (Nihon ryōiki, Kyōkai, early 9th c.) and 三宝絵 (Sanbōe, Minamoto no
+Tamenori, 984) are premodern works in the public domain. The transcriptions, readings (書き下し),
+translations and notes that come with them are not covered by the MIT License. They are licensed under
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+https://creativecommons.org/licenses/by-sa/4.0/ , except where another source is credited below.
+
+  日本霊異記 上巻 序, and 三宝絵 総序 (excerpt)
+    Transcription and 書き下し文 based on the electronic texts of 久遠の絆 and やたがらすナビ by 中川聡,
+    CC BY-SA 4.0. 三宝絵 base text: 東寺観智院本. Changes: divided into sentences; readings, variant
+    notes and English translation added.
+
+  日本霊異記 下巻 序
+    Kanbun text following 出雲路修 校注『日本霊異記』(新日本古典文学大系 30, 岩波書店, 1996),
+    compared with 前田家本 and 真福寺本. The edition remains the work of its editor and publisher.
+
+  All other readings, English translations and notes in the samples: the author of Classical Japanese
+  Workbench, CC BY-SA 4.0.
 
 
 WINDOWS APP

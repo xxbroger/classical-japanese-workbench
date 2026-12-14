@@ -50,7 +50,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 the author of Classical Japanese Workbench. All rights reserved.</string>
+	<string>© 2026 the author of Classical Japanese Workbench. MIT License.</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 </dict>

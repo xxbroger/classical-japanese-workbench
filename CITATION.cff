@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If this software helped your research, please cite it as below."
+title: "Classical Japanese Workbench"
+type: software
+authors:
+  - name: "The author of Classical Japanese Workbench"
+license: MIT
+repository-code: "https://github.com/xxbroger/classical-japanese-workbench"
+url: "https://github.com/xxbroger/classical-japanese-workbench-releases"
+abstract: "A local-first workbench for reading, parsing, annotating and translating premodern Japanese and Kanbun texts, with offline dictionaries, kuzushiji OCR and AI assistance. Available for macOS and Windows."
+keywords:
+  - classical Japanese
+  - kanbun
+  - kuzushiji
+  - premodern Japanese texts
+  - digital humanities
+date-released: "2026-12-13"

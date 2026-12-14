@@ -5,7 +5,7 @@ workflow.
 
 ## The master copy is GitHub
 
-- Source (private): `xxbroger/classical-japanese-workbench`, branch `main`.
+- Source (public, MIT License): `xxbroger/classical-japanese-workbench`, branch `main`.
 - Downloads and updates (public): `xxbroger/classical-japanese-workbench-releases`, set in
   `Resources/Info.plist` as `CJWUpdateRepo`.
 - The user's Mac folder `~/Classical Japanese Workbench Local/` is a clone. It also holds
@@ -67,7 +67,7 @@ case, give the user the file and have them commit it.
 
 ## The Windows app (separate repo): keep shared changes in step
 
-- The Windows app is built from the private repo `xxbroger/classical-japanese-workbench-web` (on the user's
+- The Windows app is built from the public repo `xxbroger/classical-japanese-workbench-web` (on the user's
   Windows PC: `%USERPROFILE%\Projects\classical-japanese-workbench-web`, with this repo cloned next to it).
   Its `CLAUDE.md` describes it; its interface is `src/`, an Electron app in `desktop/`.
 - `app.js`, `sources.js`, `export.js`, `dictionary.js`, `ai-agent.js`, `styles.css` and `index.html` exist in
@@ -92,12 +92,22 @@ case, give the user the file and have them commit it.
   the `… source/` folders next to them) are also published on the releases repo as `guides/Mac-Quick-Start.pdf` and
   `guides/Mac-Getting-Started-Guide.pdf`, linked from both READMEs under "Guides". After changing a guide, upload
   the new PDF there too (`gh api -X PUT repos/…/contents/guides/<file>` with the current `sha`).
-- Licence and credits: the user stays anonymous; the copyright holder is "the author of Classical Japanese
-  Workbench" (never a personal name). `Resources/WebUI/LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` are identical
-  to the Windows repo's `src/` copies and the releases repo's `LICENSE` / `THIRD-PARTY-NOTICES.txt`; the app menu's
-  **License and Credits** opens them. The copyright line is also in `Info.plist` (`NSHumanReadableCopyright`,
-  shown in About) and `READ ME FIRST.txt`. If a bundled component changes (Python packages in `package.sh`,
-  models), update the notices in all three places.
+- Licence and credits (open source since 2026-12-13): both source repos are **public** under the **MIT
+  License**. The user stays anonymous: the copyright holder is "the author of Classical Japanese Workbench"
+  (never a personal name). `LICENSE` (repo root) and `Resources/WebUI/LICENSE.txt` hold the MIT text;
+  `Resources/WebUI/THIRD-PARTY-NOTICES.txt` lists every bundled component and the sample texts' sources (sample
+  transcriptions/translations are CC BY-SA 4.0). All of these are identical to the Windows repo's root `LICENSE`
+  and `src/` copies and the releases repo's `LICENSE` / `THIRD-PARTY-NOTICES.txt`; the app menu's **License and
+  Credits** opens them. The copyright line ("… MIT License.") is also in `Info.plist` (`NSHumanReadableCopyright`,
+  shown in About), `AppDelegate.swift` (About text) and `READ ME FIRST.txt`. `CITATION.cff` drives GitHub's
+  "Cite this repository". If a bundled component changes (Python packages in `package.sh`, models), update the
+  notices in all three places.
+- **Anonymity in a public repo**: commit as `the author of Classical Japanese Workbench
+  <358550564+xxbroger@users.noreply.github.com>` (set `git config user.name/user.email` in every clone). Never
+  write the user's name, home-folder paths (`/Users/<name>/…`, `C:\Users\<name>\…`), cloud-folder names or
+  affiliation into files, commit messages or notes: use `~/…` or `%USERPROFILE%\…`. The history was rewritten on
+  2026-12-13 to remove these. (`CFBundleIdentifier` still contains `edu.berkeley`; it can't change without a
+  migration plan, see Never.)
 
 ## Never
 

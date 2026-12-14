@@ -45,8 +45,8 @@ Full list and licences: Classical Japanese Workbench menu ▸ License and Credit
 
 Licence
 -------
-© 2026 the author of Classical Japanese Workbench. All rights reserved.
-Free to download and use. Please don't redistribute, modify or sell it without permission;
-share the official download page instead:
+© 2026 the author of Classical Japanese Workbench. MIT License.
+Open source: free to use, copy, change and share, as long as the copyright notice and licence
+are kept. Official downloads:
 https://github.com/xxbroger/classical-japanese-workbench-releases
 Full terms: Classical Japanese Workbench menu ▸ License and Credits.

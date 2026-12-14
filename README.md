@@ -31,3 +31,31 @@ A standalone, local-first native macOS application (Apple Silicon `arm64`) for r
 
 All texts, UI preferences, dictionary folder links, and 15 rolling daily backups are stored locally in:
 `~/Library/Application Support/ClassicalJapaneseWorkbench/`
+
+## Downloads
+
+Ready-to-install Mac and Windows versions: [`xxbroger/classical-japanese-workbench-releases`](https://github.com/xxbroger/classical-japanese-workbench-releases).
+The Windows app and the interface shared by both apps are in [`xxbroger/classical-japanese-workbench-web`](https://github.com/xxbroger/classical-japanese-workbench-web).
+
+## Licence and credits
+
+The software is open source under the [MIT License](LICENSE), © 2026 the author of Classical Japanese
+Workbench. You may use, copy, change and share it, as long as the copyright notice and licence are kept.
+
+The components by others that the app includes (NDL古典籍OCR-Lite, SakanaAI/Metom, Python and its packages,
+and others) keep their own licences, and the built-in sample texts' transcriptions and translations are under
+CC BY-SA 4.0: see [`Resources/WebUI/THIRD-PARTY-NOTICES.txt`](Resources/WebUI/THIRD-PARTY-NOTICES.txt).
+The OCR models, the personal fine-tuned model and dictionaries are not part of this repository.
+
+The texts, translations and notes you create with the software are yours.
+
+## How to cite
+
+If the software helped your research, please cite it. GitHub's **Cite this repository** button (from
+[`CITATION.cff`](CITATION.cff)) gives ready-made APA and BibTeX entries, for example:
+
+> Classical Japanese Workbench (version X.Y.Z) [Computer software]. 2026.
+> https://github.com/xxbroger/classical-japanese-workbench-releases
+
+Questions and problems: open an issue on the
+[releases repository](https://github.com/xxbroger/classical-japanese-workbench-releases/issues).
