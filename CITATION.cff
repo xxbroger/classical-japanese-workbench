@@ -7,6 +7,7 @@ authors:
 license: MIT
 repository-code: "https://github.com/xxbroger/classical-japanese-workbench"
 url: "https://github.com/xxbroger/classical-japanese-workbench-releases"
+repository-artifact: "https://github.com/xxbroger/classical-japanese-workbench-releases/releases"
 abstract: "A local-first workbench for reading, parsing, annotating and translating premodern Japanese and Kanbun texts, with offline dictionaries, kuzushiji OCR and AI assistance. Available for macOS and Windows."
 keywords:
   - classical Japanese
