@@ -434,7 +434,10 @@ window.undoAiRunChanges = function(runId) {
     try {
       const restoredDoc = normalizeDocSchema(JSON.parse(cp.touchedBeforeDocs[id]));
       const idx = (state.corpus || []).findIndex(d => d.id === id);
-      if (idx >= 0) state.corpus[idx] = restoredDoc;
+      if (idx >= 0) {
+        carryMemosOver(state.corpus[idx], restoredDoc);
+        state.corpus[idx] = restoredDoc;
+      }
       else state.corpus.push(restoredDoc);
     } catch (_) {}
   });

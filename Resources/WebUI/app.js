@@ -236,6 +236,7 @@ function normalizeDocSchema(rawDoc) {
   const folder = inferLegacyFolder(rawDoc);
 
   const safeDocId = sanitizeSafeId(rawDoc.id, "doc");
+  const memos = normalizeMemos(rawDoc.memos);
   return {
     id: safeDocId,
     orderIndex: rawDoc.orderIndex || 99,
@@ -251,6 +252,7 @@ function normalizeDocSchema(rawDoc) {
     bookmarkLabel: rawDoc.bookmarkLabel || "",
     metadata: rawDoc.metadata || "",
     witnesses: typeof normalizeWitnessesArray === "function" ? normalizeWitnessesArray(rawDoc.witnesses) : (Array.isArray(rawDoc.witnesses) ? rawDoc.witnesses : []),
+    ...(memos.length ? { memos } : {}),
     paraOrder: rawDoc.paraOrder || paragraphs.map(p => p.id),
     paragraphs
   };
@@ -407,6 +409,7 @@ function saveState() {
 }
 
 function flushLocalStateSaveNow() {
+  flushMemoEditor();
   if (saveStateTimer) {
     clearTimeout(saveStateTimer);
     saveStateTimer = null;
@@ -1056,6 +1059,13 @@ function syncUndoRedoButtons() {
   const undoBtn = document.getElementById("undoBtn");
   const redoBtn = document.getElementById("redoBtn");
   const hist = doc ? getDocHistory(doc.id) : { undo: [], redo: [] };
+  if (memoView.memoId) {
+    // Undo works on the open memo; the editor keeps that history itself
+    [[undoBtn, "Undo in this memo (⌘Z)"], [redoBtn, "Redo in this memo (⇧⌘Z)"]].forEach(([btn, title]) => {
+      if (btn) { btn.disabled = !isScribe; btn.title = title; }
+    });
+    return;
+  }
   if (undoBtn) {
     undoBtn.disabled = !isScribe || hist.undo.length === 0;
     const top = hist.undo[hist.undo.length - 1];
@@ -1085,6 +1095,7 @@ function performHistoryAction(action) {
 
   const restored = normalizeDocSchema(entry.snapshot);
   const idx = state.corpus.findIndex(d => d.id === doc.id);
+  carryMemosOver(doc, restored);
   if (idx >= 0) state.corpus[idx] = restored;
 
   if (activeSelection && !restored.paragraphs.some(p => p.id === activeSelection.paraId)) {
@@ -1102,10 +1113,12 @@ function performHistoryAction(action) {
 }
 
 function requestUndo() {
+  if (memoHandlesCommand("undo")) return;
   performHistoryAction("undo");
 }
 
 function requestRedo() {
+  if (memoHandlesCommand("redo")) return;
   performHistoryAction("redo");
 }
 
@@ -1139,6 +1152,7 @@ function setStageView(view) {
   const doc = getActiveDoc();
   if (!doc) return;
   if (view === "kakikudashi" && !doc.hasKakikudashi) return;
+  closeMemo();
   stageView = view;
   syncTopbarControls();
   renderBanner();
@@ -1174,6 +1188,7 @@ function buildEnglishProductPaneHtml(doc, fnMap, hlFnMap) {
 }
 
 function toggleEnglishProductPane() {
+  closeMemo();
   showEnglishProductPane = !showEnglishProductPane;
   const btn = document.getElementById("enProductToggleBtn");
   if (btn) btn.classList.toggle("active", showEnglishProductPane);
@@ -1456,7 +1471,7 @@ function countTreeNodeDocs(node) {
 // ---- Rows --------------------------------------------------------------------
 function renderLibraryDocItem(doc, depth, libId) {
   const d = depth || 0;
-  const active = doc.id === activeDocId ? "is-active" : "";
+  const active = doc.id === activeDocId && memoView.docId !== doc.id ? "is-active" : "";
   const shortTitle = (doc.title || doc.id).split("—")[0].trim();
   const jsId = ltJs(doc.id);
   const libHits = (typeof searchState !== "undefined" && searchState.scope === "library" && searchState.query)
@@ -1467,10 +1482,14 @@ function renderLibraryDocItem(doc, depth, libId) {
     ? `<span class="lib-search-badge" title="${libHits} search match${libHits === 1 ? "" : "es"}">${libHits}</span>`
     : "";
   const witCount = Array.isArray(doc.witnesses) ? doc.witnesses.length : 0;
-  const isExpanded = witCount > 0 && typeof sourceViewerState !== "undefined" && sourceViewerState.expandedSidebarDocIds.has(doc.id);
-  const caret = ltCaretHtml(witCount > 0 ? (isExpanded ? "open" : "closed") : "none", `toggleSidebarAttachmentsExpand('${jsId}')`);
-  const tooltip = [doc.title || doc.id, doc.author || "", witCount ? `${witCount} attachment${witCount === 1 ? "" : "s"}` : ""].filter(Boolean).join("\n");
-  const attachRows = isExpanded && typeof buildSidebarAttachmentRowsHtml === "function" ? buildSidebarAttachmentRowsHtml(doc, d + 1) : "";
+  const memoCount = getDocMemos(doc).length;
+  const hasChildren = witCount + memoCount > 0;
+  const isExpanded = hasChildren && typeof sourceViewerState !== "undefined" && sourceViewerState.expandedSidebarDocIds.has(doc.id);
+  const caret = ltCaretHtml(hasChildren ? (isExpanded ? "open" : "closed") : "none", `toggleSidebarAttachmentsExpand('${jsId}')`);
+  const tooltip = [doc.title || doc.id, doc.author || "", memoCount ? `${memoCount} memo${memoCount === 1 ? "" : "s"}` : "", witCount ? `${witCount} attachment${witCount === 1 ? "" : "s"}` : ""].filter(Boolean).join("\n");
+  const attachRows = isExpanded
+    ? buildSidebarMemoRowsHtml(doc, d + 1) + (typeof buildSidebarAttachmentRowsHtml === "function" ? buildSidebarAttachmentRowsHtml(doc, d + 1) : "")
+    : "";
   return `
     <div class="lt-node lt-node-text" data-doc-entry="${escapeHtml(doc.id)}">
       <div class="lt-row lt-text ${active} ${hitCls}" style="--depth:${d}" draggable="${isScribe ? "true" : "false"}"
@@ -1480,9 +1499,10 @@ function renderLibraryDocItem(doc, depth, libId) {
         <span class="lt-icon">${LT_ICONS.text}</span>
         <span class="lt-name">${escapeHtml(shortTitle)}</span>
         ${hitBadge}
+        ${memoCount > 0 && !isExpanded ? `<span class="lt-meta" title="${memoCount} memo${memoCount === 1 ? "" : "s"}">${MEMO_ICON}${memoCount}</span>` : ""}
         ${witCount > 0 && !isExpanded ? `<span class="lt-meta" title="${witCount} attachment${witCount === 1 ? "" : "s"}">${LT_ICONS.clip}${witCount}</span>` : ""}
         <span class="lt-actions">
-          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); attachFilesToDoc('${jsId}')" title="Attach PDF or image files">${LT_ICONS.clip}</button>` : ""}
+          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); newMemoForDoc('${jsId}')" title="New memo about this text">${MEMO_ICON}</button><button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); attachFilesToDoc('${jsId}')" title="Attach PDF or image files">${LT_ICONS.clip}</button>` : ""}
           ${ltMoreBtnHtml(`'text', '${jsId}'`)}
         </span>
       </div>
@@ -1654,11 +1674,19 @@ function buildLibraryTreeMenuItems(kind, a, b) {
     if (witCount) items.push({ label: "Open Attachments Viewer", run: () => { if (typeof openDocWithSourceViewer === "function") openDocWithSourceViewer(a); } });
     if (isScribe) {
       sep();
+      items.push({ label: "New Memo", run: () => newMemoForDoc(a) });
       items.push({ label: "Attach Files…", run: () => attachFilesToDoc(a) });
       items.push({ label: "Manage Attachments…", run: () => openManageSourcesModal(a) });
       items.push({ label: "Edit Title & Info…", run: () => openEditDocInfoModal(a) });
     }
     if (witCount) items.push({ label: ltIsBrowserEdition() ? "Download Attachments (.zip)" : "Show Attachments in Finder", run: () => revealDocSourcesInFinder(a) });
+  } else if (kind === "memo") {
+    items.push({ label: "Open", run: () => openMemo(a, b) });
+    if (isScribe) {
+      items.push({ label: "Rename", run: () => openMemo(a, b, true) });
+      sep();
+      items.push({ label: "Delete Memo…", danger: true, run: () => deleteMemo(a, b) });
+    }
   } else if (kind === "attachment") {
     items.push({ label: "Open in Viewer", run: () => openSidebarAttachment(a, b) });
     if (isScribe) items.push({ label: "Rename", run: () => startSidebarAttachRename(a, b) });
@@ -1918,6 +1946,17 @@ function resolveLibraryDropTarget(ev, item) {
   const emptyRow = t.closest(".lt-empty");
   const before = (r) => (ev.clientY - r.getBoundingClientRect().top) < r.getBoundingClientRect().height / 2;
 
+  if (item.kind === "memo") {
+    if (row && row.matches(".lt-memo")) {
+      const placeAfter = !before(row);
+      return { kind: "memo", targetDocId: row.dataset.memoDocId, targetMemoId: row.dataset.memoId, placeAfter, highlightEl: row, cls: placeAfter ? "lib-attach-drop-after" : "lib-attach-drop-before" };
+    }
+    if (row && row.matches(".lt-text[data-doc-id]") && row.dataset.docId !== item.docId) {
+      return { kind: "memo", targetDocId: row.dataset.docId, targetMemoId: "", placeAfter: true, highlightEl: row, cls: "lib-drop-over" };
+    }
+    return null;
+  }
+
   if (item.kind === "attachment") {
     if (!row) return null;
     if (row.matches(".lt-attach[data-attach-id]")) {
@@ -1957,7 +1996,7 @@ function resolveLibraryDropTarget(ev, item) {
       ? row.closest(".lt-node-folder") && row.closest(".lt-node-folder").querySelector(":scope > .lt-folder")
       : row.closest(".lt-node-lib") && row.closest(".lt-node-lib").querySelector(":scope > .lt-lib");
     highlightEl = parentFolderRow || row;
-  } else if (row && row.matches(".lt-attach")) {
+  } else if (row && row.matches(".lt-attach, .lt-memo")) {
     const textRow = row.closest(".lt-node-text") && row.closest(".lt-node-text").querySelector(":scope > .lt-text");
     if (!textRow) return null;
     libId = textRow.getAttribute("data-lt-lib") || "";
@@ -2008,6 +2047,9 @@ function initLibraryDragAndDrop(containerEl) {
     if (row.matches(".lt-attach[data-attach-id]")) {
       draggedLibItem = { kind: "attachment", docId: row.getAttribute("data-attach-doc-id") || "", witId: row.getAttribute("data-attach-id") || "" };
       payload = "attach:" + draggedLibItem.docId + ":" + draggedLibItem.witId;
+    } else if (row.matches(".lt-memo[data-memo-id]")) {
+      draggedLibItem = { kind: "memo", docId: row.dataset.memoDocId, memoId: row.dataset.memoId };
+      payload = "memo:" + draggedLibItem.memoId;
     } else if (row.matches(".lt-text[data-doc-id]")) {
       draggedLibItem = { kind: "doc", id: row.getAttribute("data-doc-id") || "", fromFolder: normalizeFolderPath(row.getAttribute("data-doc-folder") || ""), fromLib: row.getAttribute("data-lt-lib") || "" };
       payload = "doc:" + draggedLibItem.id;
@@ -2082,6 +2124,8 @@ function initLibraryDragAndDrop(containerEl) {
       if (typeof moveOrReorderAttachmentFromSidebar === "function") {
         moveOrReorderAttachmentFromSidebar(item.docId, item.witId, target.targetDocId, target.targetWitId, target.placeAfter);
       }
+    } else if (item.kind === "memo") {
+      moveMemo(item.docId, item.memoId, target.targetDocId, target.targetMemoId, target.placeAfter);
     } else if (item.kind === "library") {
       moveLibraryBefore(item.libId, target.targetLibId, target.placeAfter);
     } else if (item.kind === "doc") {
@@ -2244,6 +2288,7 @@ function removeLibraryFolder(folderPath, libId) {
 }
 
 function selectDoc(id) {
+  closeMemo();
   activeDocId = id;
   const doc = getActiveDoc();
   if (doc) {
@@ -2289,6 +2334,10 @@ function renderBanner() {
       </div>
       <div class="paratext-actions">
         ${typeof buildBannerSourceActionsHtml === "function" ? buildBannerSourceActionsHtml(doc) : ""}
+        ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="newMemoForDoc()" title="Write a memo about the whole text">
+          ${MEMO_ICON.replace("<svg ", '<svg class="ui-icon" ')}
+          <span>+ Memo</span>
+        </button>` : ""}
         ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="openPdfNotesImportModal()" title="Use AI to import editorial notes from a PDF and map them onto this text">
           <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.25H9.6L12.5 5.15V12.75C12.5 13.3 12.05 13.75 11.5 13.75H4C3.45 13.75 3 13.3 3 12.75V3.25C3 2.7 3.45 2.25 4 2.25Z"/><path d="M9.5 2.25V5.25H12.5"/><path d="M5.5 8.5H10.5"/><path d="M5.5 11H8.5"/></svg>
           <span>Import Notes</span>
@@ -2410,6 +2459,7 @@ function renderEnglishSliceWithHighlights(slice, sliceStart, paraId, highlights,
 }
 
 function renderPrimaryStage() {
+  renderMemoStage(); // closes a memo whose text is no longer the open one
   POPOVER_REGISTRY = {};
   const doc = getActiveDoc();
   const host = document.getElementById("primaryCanvasHost");
@@ -2982,6 +3032,7 @@ function jumpToActiveSearchHit(smooth = true) {
     });
     return;
   }
+  closeMemo();
   const paper = document.getElementById("tategakiPaper");
   const overlay = document.getElementById("tategakiSearchOverlay");
   if (!paper || !overlay) return;
@@ -3440,7 +3491,7 @@ document.addEventListener("click", (e) => {
   const target = e.target;
   if (!target || !target.closest) return;
   if (!target.closest("#primaryCanvasHost") && !target.closest(".primary-stage")) return;
-  if (target.closest(".doc-sent, mark[data-hl-id], .fn-badge, .comment-badge, [data-pop], button, a, input, textarea, select, #paratextBanner, #companionWindow, #sideRail, #popover, #hlToolbar, #dictQuickPopover")) return;
+  if (target.closest(".doc-sent, mark[data-hl-id], .fn-badge, .comment-badge, [data-pop], button, a, input, textarea, select, #paratextBanner, #companionWindow, #memoStage, #sideRail, #popover, #hlToolbar, #dictQuickPopover")) return;
   const sel = window.getSelection();
   if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
   deselectAllCanvasSelections();
@@ -3834,6 +3885,7 @@ window.__cwApplyFromPopout = function(payload) {
   try { doc = JSON.parse(payload.docJson); } catch (_) { return; }
   cwPopoutApplying = true;
   try {
+    carryMemosOver(state.corpus[i], doc); // memos are only edited in this window
     state.corpus[i] = doc;
     if (payload.kunJson) { try { state.kunSelections = JSON.parse(payload.kunJson); } catch (_) {} }
     cwPopoutDocId = payload.docId;
@@ -5233,6 +5285,7 @@ function applyFocusedNoteHighlights(shouldScroll) {
 function highlightLinkedTextForNote(kind, paraId, sentIdx, hlId, layer, num, allowSwitchView) {
   const doc = getActiveDoc();
   if (!doc) return;
+  closeMemo();
   focusedNoteTarget = { kind, paraId, sentIdx, hlId, layer, num };
   let switched = false;
   if (allowSwitchView && kind === "highlight") {
@@ -5280,6 +5333,7 @@ function jumpToFootnoteSentence(paraId, sentIdx) {
 function jumpToFootnoteHighlight(paraId, hlId, layer) {
   const doc = getActiveDoc();
   if (!doc) return;
+  closeMemo();
   const fns = buildDocumentFootnotes(doc);
   const hit = fns.find(f => f.kind === "highlight" && f.hlId === hlId);
   focusedNoteTarget = { kind: "highlight", paraId, sentIdx: hit ? hit.sentIdx : 0, hlId, layer, num: hit ? hit.num : null };
@@ -6089,7 +6143,7 @@ document.addEventListener("keydown", (e) => {
   // Fallback keyboard Undo/Redo when running outside native macOS menu responder
   if (!window.__IS_NATIVE_MAC_APP__) {
     const tag = (document.activeElement && document.activeElement.tagName) || "";
-    const inField = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
+    const inField = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || Boolean(document.activeElement && document.activeElement.isContentEditable);
     const anyModalOpen = Boolean(document.querySelector(".modal-backdrop.open"));
     if (!inField && !anyModalOpen && isScribe) {
       const mod = e.metaKey || e.ctrlKey;
@@ -6499,8 +6553,10 @@ function resetAllFontSizes() {
 }
 
 function toggleRole() {
+  flushMemoEditor();
   isScribe = !isScribe;
   syncTopbarControls();
+  renderMemoStage(true);
   renderSidebar();
   renderBanner();
   if (activeSelection) renderCompanionWindow();

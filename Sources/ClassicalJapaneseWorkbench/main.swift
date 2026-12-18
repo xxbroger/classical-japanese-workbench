@@ -58,30 +58,35 @@ if args.contains("--self-test") {
         window.addEventListener = function() {};
         window.getSelection = function() { return { isCollapsed: true, rangeCount: 0, removeAllRanges: function(){} }; };
         var localStorage = { getItem: function(){ return null; }, setItem: function(){} };
+        function stubElement() {
+            return {
+                style: { setProperty: function(){} },
+                dataset: {},
+                value: "",
+                classList: { add: function(){}, remove: function(){}, toggle: function(){ return false; }, contains: function(){ return false; } },
+                addEventListener: function() {},
+                appendChild: function(c) { return c; },
+                setAttribute: function() {},
+                remove: function() {},
+                scrollIntoView: function() {},
+                focus: function() {},
+                select: function() {},
+                setSelectionRange: function() {},
+                querySelector: function() { return null; },
+                querySelectorAll: function() { return []; },
+                getBoundingClientRect: function() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
+                innerHTML: "",
+                textContent: ""
+            };
+        }
         var document = {
             documentElement: { style: { setProperty: function(){} } },
             activeElement: null,
             addEventListener: function() {},
             querySelector: function() { return null; },
             querySelectorAll: function() { return []; },
-            getElementById: function() {
-                return {
-                    style: { setProperty: function(){} },
-                    dataset: {},
-                    value: "",
-                    classList: { add: function(){}, remove: function(){}, toggle: function(){ return false; }, contains: function(){ return false; } },
-                    addEventListener: function() {},
-                    scrollIntoView: function() {},
-                    focus: function() {},
-                    select: function() {},
-                    setSelectionRange: function() {},
-                    querySelector: function() { return null; },
-                    querySelectorAll: function() { return []; },
-                    getBoundingClientRect: function() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
-                    innerHTML: "",
-                    textContent: ""
-                };
-            }
+            createElement: function() { return stubElement(); },
+            getElementById: function() { return stubElement(); }
         };
         function requestAnimationFrame(fn) {}
         function setTimeout(fn, ms) { return 1; }
@@ -104,6 +109,7 @@ if args.contains("--self-test") {
         let dictJs = try String(contentsOf: webUIDir.appendingPathComponent("dictionary.js"), encoding: .utf8)
         let aiAgentJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-agent.js"), encoding: .utf8)
         let sourcesJs = try String(contentsOf: webUIDir.appendingPathComponent("sources.js"), encoding: .utf8)
+        let memosJs = try String(contentsOf: webUIDir.appendingPathComponent("memos.js"), encoding: .utf8)
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
 
         ctx.evaluateScript(seedJs)
@@ -111,6 +117,7 @@ if args.contains("--self-test") {
         ctx.evaluateScript(dictJs)
         ctx.evaluateScript(aiAgentJs)
         ctx.evaluateScript(sourcesJs)
+        ctx.evaluateScript(memosJs)
         ctx.evaluateScript(appJs)
 
         if let err = jsException {
@@ -122,7 +129,7 @@ if args.contains("--self-test") {
         _ = KeychainManager.shared.saveKey("sk-test-1234567890", for: "openai")
         let aiCfg = AIService.shared.getConfigPayload()
         let provCount = (aiCfg["providers"] as? [[String: Any]])?.count ?? 0
-        selfTestCheck(provCount == 8, "Expected 8 AI providers, got \(provCount)")
+        selfTestCheck(provCount == 9, "Expected 9 AI providers, got \(provCount)")
         selfTestCheck(KeychainManager.shared.maskedPreview(for: "openai") == "sk-t••••7890", "Unexpected Keychain maskedPreview")
         selfTestCheck(MetomService.shared.runProtocolSelfTest(), "MetomService protocol self-test failed")
         selfTestCheck(ParseqCropService.shared.runProtocolSelfTest(), "ParseqCropService protocol self-test failed")

@@ -201,7 +201,7 @@
 
   function buildTextMd(doc, textDir) {
     const clone = toTextRelative(doc, textDir);
-    let md = typeof buildMarkdownExportString === "function" ? buildMarkdownExportString(clone) : ""; // eslint-disable-line no-undef
+    let md = typeof buildMarkdownExportString === "function" ? buildMarkdownExportString(clone, { includeMemos: true }) : ""; // eslint-disable-line no-undef
     // Pretty-print the embedded JSON (friendlier diffs for git / sync tools); drop the volatile timestamp
     const s = md.indexOf(DATA_START);
     const e = s >= 0 ? md.indexOf(DATA_END, s) : -1;

@@ -50,7 +50,8 @@ Classical Japanese Workbench Local/
 │       ├── app.js                      # Core state, reading canvas, sidebar library & drag-and-drop, editor, search, notes
 │       ├── sources.js                  # Attachments library, sidebar tree, docked viewer, zoom, 3-model Inspect & OCR UI, Settings panel
 │       ├── ai-agent.js                 # Multi-provider AI Scholar, PDF extraction UI, tool execution & run-checkpoint undo
-│       ├── dictionary.js               # Quick-Look popover & full offline MDict dictionary panel
+│       ├── dictionary.js               # Offline MDict dictionary: sidebar tab / floating window, Manage list, drag to reorder
+│       ├── memos.js                    # Memo pages kept with each text: editor, sanitizer, sidebar rows, Word/Markdown output
 │       ├── export.js                   # Word (.docx), Markdown (.md), and JSON backup export/import
 │       └── seed-corpus.js              # Starter classical Japanese texts
 └── Sources/ClassicalJapaneseWorkbench/
@@ -97,6 +98,14 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 - **Editorial Layers**: `原文` → optional `書き下し` → parallel `English Translation` pane, with automatic sentence segmentation, 4-color highlights, scholarly **Notes** (exported as Word/Markdown footnotes), and private **Comments**.
 - **Export & Backup**: `.docx` (Word with footnotes), `.md` (shared Markdown), and `.json` full library backup/merge.
 
+- **Right sidebar (`#sideRail`, `app.js`)**: one panel with the tabs **Dictionary | AI | Notes**, one shared width (`panelSizes.sideRailWidth`), prefs `sideRailOpen` / `sideRailTab`. Use `showSideRailTab` / `toggleSideRailTab` / `closeSideRail`; `onDictRailVisibility` and `onAiRailVisibility` are told when their tab shows or hides.
+- **Memo pages (`memos.js`)**: `doc.memos = [{id, title, html, createdAt, updatedAt}]`, listed under the text in the library and opened in the main reading area (`#memoStage`).
+  - `sanitizeMemoHtml` limits stored HTML to a short list of tags; anything loaded, pasted or imported goes through it.
+  - Memos have their own typing undo and are not part of the text's undo history. Any code that replaces a whole doc object must call `carryMemosOver(oldDoc, newDoc)`, or memos are lost.
+  - Private by default: Word and shared Markdown exports leave them out (including the embedded data block) unless **Include memos** is ticked. JSON backups and the vault's `text.md` always include them.
+  - Links open in the default browser through the bridge action `openExternalLink`.
+  - Not covered yet: text/library search and the AI agent don't see memos, and the Windows/web edition doesn't know the `memos` field.
+
 ### 4.2 Attachments System & Left Library Panel (Libraries → Folders → Texts → Attachments)
 - **Layered file tree (`app.js` section 5, `sources.js`, `styles.css` "Layered file tree")** — ported from the web edition (Dec 2026):
   - Several **Libraries** (`state.libraries = [{id, name, folders[]}]`, `doc.libraryId`; existing data lives in `lib_main` "My Library"). `state.folders` is kept as the union of all libraries' folders for backward compatibility.
@@ -127,7 +136,7 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
   - **Settings Panel (`Settings → Attachments & Offline Manuscript AI`)**: Shows offline readiness for all 3 models, default model dropdown, `Pairs Folder (N)` button, and an **Open KotenCropOCR.app ↗** launcher when `~/Koten Crop OCR/build/KotenCropOCR.app` (or `/Applications/KotenCropOCR.app`) is present.
 
 ### 4.5 Offline Dictionaries & AI Agent
-- **MDict Engine**: Read-only native Swift parser for `.mdx`/`.mdd` dictionaries with Quick-Look (`⌘D`), full panel (`⌥⌘D`), and historical kanji/kana normalization.
+- **MDict Engine**: Read-only native Swift parser for `.mdx`/`.mdd` dictionaries and historical kanji/kana normalization. It opens in the right sidebar; **pop out** makes it a floating window and **dock** puts it back (pref `dictPlacement`). `⌘D` looks up the selection wherever the dictionary currently is. Dictionaries are reordered by dragging Manage rows or result-name pills, or with the arrows (bridge action `dictReorder` → `DictionaryManager.reorderDictionaries(ids:)`).
 - **AI Agent**: Supports 7+ providers plus local Ollama, live model discovery, before/after edit confirmation modal (with optional Auto-Allow), and one-click **Undo All Changes in Run** checkpointing.
 
 ### 4.6 Library Vault (Obsidian-style folder) — Dec 2026
@@ -178,7 +187,7 @@ ndlkotenocr-lite/.venv/bin/python metom/parseq_crop_worker.py --protocol-test
 
 Expected self-test output:
 ```text
-SELF_TEST_OK: corpus=4, providers=8, pdfPagePngChars=..., sysPromptChars=..., toolParse=1, aiRunUndoOk=1, docxZip=1 (...), savedStateChars=...
+SELF_TEST_OK: corpus=4, providers=9, pdfPagePngChars=..., sysPromptChars=..., toolParse=1, aiRunUndoOk=1, docxZip=1 (...), savedStateChars=...
 ```
 
 After rebuilding, quit and reopen **`Classical Japanese Workbench.app`** to load the new binary and `Resources/WebUI` assets.

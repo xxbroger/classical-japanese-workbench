@@ -168,6 +168,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         let vaultJs = (try? String(contentsOf: webUIDir.appendingPathComponent("vault-native.js"), encoding: .utf8)) ?? ""
         let sourcesJsURL = webUIDir.appendingPathComponent("sources.js")
         let sourcesJs = (try? String(contentsOf: sourcesJsURL, encoding: .utf8)) ?? ""
+        let memosJs = try String(contentsOf: webUIDir.appendingPathComponent("memos.js"), encoding: .utf8)
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
 
         html = html.replacingOccurrences(
@@ -197,6 +198,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         html = html.replacingOccurrences(
             of: "<script src=\"./sources.js\"></script>",
             with: "<script>\n\(sourcesJs)\n</script>"
+        )
+        html = html.replacingOccurrences(
+            of: "<script src=\"./memos.js\"></script>",
+            with: "<script>\n\(memosJs)\n</script>"
         )
         html = html.replacingOccurrences(
             of: "<script src=\"./app.js\"></script>",
@@ -496,6 +501,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                 let payload = DictionaryManager.shared.getDictionaryListPayload()
                 DispatchQueue.main.async { replyHandler(payload, nil) }
             }
+
+        case "openExternalLink":
+            // A link in a memo: opens in the default browser or mail app
+            if let raw = body["url"] as? String, let url = URL(string: raw),
+               let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
+                NSWorkspace.shared.open(url)
+            }
+            replyHandler(["ok": true], nil)
 
         case "dictReorder":
             let ids = (body["ids"] as? [String]) ?? []
@@ -1331,7 +1344,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
     }
 
     @objc func menuEditTextInfo(_ sender: Any?) {
-        runJS("if (window.openEditDocInfoModal) openEditDocInfoModal();")
+        // ⌘I is italic while writing a memo
+        runJS("if (!(window.memoHandlesCommand && memoHandlesCommand('italic')) && window.openEditDocInfoModal) openEditDocInfoModal();")
     }
 
     @objc func menuImportBackup(_ sender: Any?) {

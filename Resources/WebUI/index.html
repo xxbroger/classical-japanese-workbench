@@ -234,6 +234,7 @@
       <div class="primary-stage">
         <div class="paratext-banner" id="paratextBanner"></div>
         <div id="primaryCanvasHost" class="reading-canvas-row"></div>
+        <div id="memoStage" class="memo-stage" hidden></div>
       </div>
 
       <section class="companion-window mode-float" id="companionWindow">
@@ -426,7 +427,7 @@
 <div class="modal-backdrop" id="docxExportModal" onclick="if(event.target===this) closeDocxExportModal();">
   <div class="modal-card" style="width:min(460px,94vw);">
     <div class="modal-head">
-      <span>Export Word Document (.docx)</span>
+      <span id="docxExportModalTitle">Export Word Document (.docx)</span>
       <button type="button" class="cw-btn" onclick="closeDocxExportModal()">✕</button>
     </div>
     <div class="modal-body" id="docxExportModalBody"></div>
@@ -479,6 +480,7 @@
 <script src="./dictionary.js"></script>
 <script src="./ai-agent.js"></script>
 <script src="./sources.js"></script>
+<script src="./memos.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
