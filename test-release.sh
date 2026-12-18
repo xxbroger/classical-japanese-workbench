@@ -36,7 +36,7 @@ NOTES=""
 for ARG in "$@"; do
   case "$ARG" in
     --dry-run) DRY_RUN=1 ;;
-    -*) die "Unknown option: $ARG" ;;
+    --*) die "Unknown option: $ARG" ;;
     *) [[ -z "$NOTES" ]] || die "Put the release notes in quotes"; NOTES="$ARG" ;;
   esac
 done
