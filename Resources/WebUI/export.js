@@ -109,7 +109,7 @@ function uint8ArrayToBase64(bytes) {
   return btoa(binary);
 }
 
-const EXPORT_FURIGANA_RE = /(?:[｜|]([^｜|（）()<>《》\r\n]+)|([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+))(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g;
+const EXPORT_FURIGANA_RE = /\^(?:[一二三四上中下甲乙丙丁天地人]レ?|レ)|(?:[｜|]([^｜|（）()<>《》\r\n]+)|([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+))(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g;
 const EXPORT_KUNTEN_UNI_MAP = {
   "㆑": "レ", "㆒": "一", "㆓": "二", "㆔": "三", "㆕": "四",
   "㆖": "上", "㆗": "中", "㆘": "下", "㆙": "甲", "㆚": "乙",
@@ -151,7 +151,7 @@ function formatJapaneseRubyForMarkdown(raw) {
     return `\uE000WMD_${idx}\uE001`;
   });
   return withSlots
-    .replace(EXPORT_FURIGANA_RE, (_, markedBase, kanjiBase, r1, r2) => `<ruby>${markedBase || kanjiBase}<rt>${r1 || r2}</rt></ruby>`)
+    .replace(EXPORT_FURIGANA_RE, (all, markedBase, kanjiBase, r1, r2) => all[0] === "^" ? all : `<ruby>${markedBase || kanjiBase}<rt>${r1 || r2}</rt></ruby>`)
     .replace(/\^((?:[一二三四上中下甲乙丙丁天地人]レ?)|レ)/g, (_, k) => `<sub>${k}</sub>`)
     .replace(/([\u3190-\u319f]+)/g, (_, k) => `<sub>${normalizeExportKaeri(k)}</sub>`)
     .replace(/_([ァ-ヶーぁ-ん]+)/g, (_, o) => `<sup>${o}</sup>`)

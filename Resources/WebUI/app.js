@@ -853,13 +853,13 @@ function stripKuntenMarks(str) {
 }
 
 // Furigana: 漢字（よみ）, or ｜base（よみ） / |base（よみ） to mark exactly where the reading starts
-// (the ｜ marker itself is never shown)
+// (the ｜ marker itself is never shown). A 返り点 just before the word (^下朋（とも）) is not part of the word.
 function parseFurigana(str) {
-  return str.replace(/(?:[｜|]([^｜|（）()<>《》\r\n]+)|([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+))(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g, (_, markedBase, kanjiBase, r1, r2) => `<ruby>${markedBase || kanjiBase}<rt>${r1 || r2}</rt></ruby>`);
+  return str.replace(/\^(?:[一二三四上中下甲乙丙丁天地人]レ?|レ)|(?:[｜|]([^｜|（）()<>《》\r\n]+)|([\u4e00-\u9faf\u3400-\u4dbf々ヶ]+))(?:（([ぁ-んァ-ヶー・]+)）|\(([ぁ-んァ-ヶー・]+)\))/g, (all, markedBase, kanjiBase, r1, r2) => all[0] === "^" ? all : `<ruby>${markedBase || kanjiBase}<rt>${r1 || r2}</rt></ruby>`);
 }
 
 function parseKunten(html) {
-  const tokenRe = /(<ruby>[\s\S]*?<\/ruby>|[^<>\s])((?:(?:\^(?:(?:[一二三四上中下甲乙丙丁天地人]レ?)|レ)|[\u3190-\u319f]+|_[ァ-ヶーぁ-ん]+))+)/g;
+  const tokenRe = /(<ruby>(?:(?!<\/ruby>)[\s\S])*<\/ruby>|[^<>\s])((?:(?:\^(?:(?:[一二三四上中下甲乙丙丁天地人]レ?)|レ)|[\u3190-\u319f]+|_[ァ-ヶーぁ-ん]+))+)/g;
   return html.replace(tokenRe, (_, base, marks) => {
     let kaeri = "";
     let okuri = "";
