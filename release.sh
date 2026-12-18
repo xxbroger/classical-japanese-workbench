@@ -23,7 +23,7 @@
 # copies will accept (colleagues would have to reinstall by hand once).
 #
 # This "full" release includes Python and the OCR models (~300 MB). Everyday changes don't need it:
-# pushing to the source repo makes a small test build automatically (.github/workflows/test-build.yml),
+# test-release.sh publishes a small test build from this Mac,
 # and "Release to everyone" on GitHub passes a tested build on to colleagues. Use this script for the
 # first release, and whenever package.sh's Python packages or models change — then also raise
 # CJWRuntimeVersion in Resources/Info.plist by one, and use a new minor version (1.1.x → 1.2.0).

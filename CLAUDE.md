@@ -19,11 +19,13 @@ workflow.
    folder through the device bridge at the same time, or the two copies drift apart.
 2. Check what you can without a Mac. Run `node --check` on edited JS, and run headless Playwright tests
    of `Resources/WebUI` with a stubbed `window.webkit` bridge. There's no Swift compiler in the cloud: the
-   GitHub build is the compile check.
-3. Commit with a message a colleague could read: it becomes the test build's release note. Push to
-   `main`.
-4. Watch the build with `gh run list --repo xxbroger/classical-japanese-workbench`, then `gh run watch <id>`
-   (or `gh run view <id> --log-failed`). Fix and push again if it fails.
+   build on the Mac is the compile check.
+3. Commit with a message a colleague could read: by default it becomes the test build's release note. Push to
+   `main`. Pushing doesn't build or publish anything.
+4. Publish a test build **on the user's Mac**, when the user says so: `bash test-release.sh "What changed"`
+   (`--dry-run` does everything except publish). It builds the last commit in a temporary copy and needs a
+   clean folder that matches GitHub's `main`. To leave uncommitted work out of a build, run it from a
+   separate `git worktree` of `main`.
 5. Tell the user what changed, that the test build is ready to install from the app's menu with
    **Check for Updates…** (with **Receive Test Builds** turned on), and that they should run `git pull` in
    the Mac folder before building or editing there.
@@ -33,13 +35,14 @@ workflow.
 
 ## What the automation does
 
-- `.github/workflows/test-build.yml` runs on every push to `main` (pushes that change only `.md` files
-  are skipped).
-  - It builds with `build.sh` on a `macos-15` runner and adds `metom/*.py`.
-  - The version is `<major.minor from Info.plist>.<run number>`.
-  - It zips the app as `…-<ver>-mac-core-r<CJWRuntimeVersion>.zip` and signs it with the `CJW_SIGNING_KEY`
-    secret (Ed25519 over the SHA-256).
-  - It publishes a **pre-release** to the releases repo using the `RELEASES_TOKEN` secret.
+- `test-release.sh` (on the Mac) publishes test builds.
+  - It builds with `build.sh` for Apple silicon and Intel, adds `metom/*.py` and runs the app's self-test.
+  - The version is the newest published `v<number>` plus one in the last place.
+  - It zips the app as `…-<ver>-mac-core-r<CJWRuntimeVersion>.zip`, signs it with the private release key
+    (Ed25519 over the SHA-256) and publishes a **pre-release** to the releases repo.
+- `.github/workflows/test-build.yml` does the same on one of GitHub's Macs, with the `CJW_SIGNING_KEY` and
+  `RELEASES_TOKEN` secrets. It's a backup that only runs when started by hand: since 2026-12-14 GitHub has
+  had no Mac free for it ("The job was not acquired by Runner of type hosted").
 - A "core" build has no bundled Python or models (a few MB instead of about 300 MB). When installing
   one, `UpdateManager.swift` copies `Contents/Resources/{python,ndlkotenocr-lite,metom}` from the
   installed app, keeping any file the update brings, and re-signs the app ad hoc. A copy built with
@@ -116,5 +119,5 @@ case, give the user the file and have them commit it.
 - Change `CJWUpdatePublicKey`, `CFBundleIdentifier` or the asset naming
   (`-mac.zip`, `-mac-core-r<N>.zip`, `.sig`) without a migration plan: installed copies depend on them.
 - Commit the OCR models, `Library Sources/` or `dist/`. They're git-ignored.
-- Publish a version number lower than one already released. `release.sh` checks this, and CI numbers
-  always grow.
+- Publish a version number lower than one already released. `release.sh` checks this, and test
+  builds always count up.

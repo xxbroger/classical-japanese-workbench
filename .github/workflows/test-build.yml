@@ -1,10 +1,11 @@
-# Builds the Mac app on every push to main and publishes it as a TEST BUILD (a GitHub pre-release)
-# in the public releases repo. Only copies with "Receive Test Builds" turned on are offered it.
+# Backup for test-release.sh, which normally publishes test builds from the maintainer's Mac. Runs only
+# when started by hand (Actions tab → "Test build" → Run workflow): builds the Mac app and publishes it
+# as a TEST BUILD (a GitHub pre-release) in the public releases repo. Only copies with "Receive Test Builds" turned on are offered it.
 # When a test build is good, run "Release to everyone" (release-to-everyone.yml).
 #
 # This is the small "core" build: the app without the bundled Python and OCR models. When it is
 # installed, the updater copies those over from the installed app (see UpdateManager.swift).
-# Version = <major.minor from Resources/Info.plist>.<run number>, e.g. 1.1.7.
+# Version = the newest published Mac version plus one, as in test-release.sh.
 #
 # Secrets (set once by setup-github.sh):
 #   CJW_SIGNING_KEY  the private release key (~/.classical-japanese-workbench/release-signing-key)
@@ -12,15 +13,6 @@
 name: Test build
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'Resources/Package/**'
-      - '.github/workflows/release-to-everyone.yml'
-      - 'release.sh'
-      - 'package.sh'
-      - 'setup-github.sh'
   workflow_dispatch:
 
 concurrency:
@@ -41,16 +33,22 @@ jobs:
 
       - name: Set the version number
         id: ver
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
+          set -euo pipefail
           PB=/usr/libexec/PlistBuddy
           PLIST=Resources/Info.plist
           BASE="$($PB -c 'Print :CFBundleShortVersionString' "$PLIST")"
-          MAJMIN="$(echo "$BASE" | cut -d. -f1-2)"
-          VERSION="$MAJMIN.$GITHUB_RUN_NUMBER"
           RUNTIME="$($PB -c 'Print :CJWRuntimeVersion' "$PLIST" 2>/dev/null || echo 1)"
           REPO="$($PB -c 'Print :CJWUpdateRepo' "$PLIST")"
+          PUBLISHED="$(gh release list --repo "$REPO" --limit 200 --json tagName --jq '.[].tagName | select(test("^v[0-9]+(\\.[0-9]+)+$")) | .[1:]')"
+          NEWEST="$(printf '%s\n%s\n' "$BASE" "$PUBLISHED" | sort -V | tail -1)"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$NEWEST"
+          PATCH=$(( ${PATCH:-0} + 1 ))
+          VERSION="$MAJOR.$MINOR.$PATCH"
           $PB -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
-          $PB -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$PLIST"
+          $PB -c "Set :CFBundleVersion $PATCH" "$PLIST"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "runtime=$RUNTIME" >> "$GITHUB_OUTPUT"
           echo "repo=$REPO" >> "$GITHUB_OUTPUT"
@@ -99,7 +97,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           {
-            echo "Test build — made automatically from the latest changes."
+            echo "Test build"
             echo
             if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
               git log --no-merges --format='- %s' "$BEFORE..$GITHUB_SHA"
