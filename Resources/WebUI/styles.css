@@ -1464,19 +1464,61 @@ mark.hl-mark.note-linked-hl {
 /* ---------------------------------------------------------------------------
    Notes & comments rail
    --------------------------------------------------------------------------- */
-aside.notes-rail {
-  width: var(--notes-rail-width, 340px);
-  min-width: 240px;
-  max-width: 680px;
-  background: var(--bg-subtle);
+aside.side-rail {
+  width: var(--side-rail-width, 360px);
+  min-width: 280px;
+  max-width: 720px;
+  background: var(--bg-card);
   border-left: 1px solid var(--hairline);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  z-index: 20;
+  z-index: 22;
   flex-shrink: 0;
 }
-aside.notes-rail.collapsed { display: none; }
+aside.side-rail.collapsed { display: none; }
+.side-rail-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 38px;
+  flex-shrink: 0;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--hairline);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.side-rail-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 10px 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s, border-color 0.14s;
+}
+.side-rail-tab:hover { color: var(--ink); }
+.side-rail-tab.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
+.side-rail-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--r-xs); }
+.side-rail-tabs .rail-close-btn { margin-left: auto; align-self: center; }
+.notes-rail, .ai-agent-rail, .dict-rail {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notes-rail { background: var(--bg-subtle); }
+.notes-rail.collapsed, .ai-agent-rail.collapsed, .dict-rail.collapsed { display: none; }
 .notes-rail-head {
   padding: 10px 12px 8px;
   display: flex;
@@ -2351,7 +2393,7 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   flex-direction: column;
   gap: 14px;
 }
-.modal-body:not(.dict-panel-body) > * { flex-shrink: 0; }
+.modal-body > * { flex-shrink: 0; }
 .modal-body textarea {
   width: 100%;
   max-width: 100%;
@@ -2698,30 +2740,29 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   max-width: 60ch;
 }
 
-.dict-panel-card {
-  width: min(940px, 95vw) !important;
-  height: min(84vh, 780px);
+.dict-rail-head {
   display: flex;
-  flex-direction: column;
-  background: var(--bg-card);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 0 12px;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.dict-panel-head { background: var(--bg-card) !important; color: var(--ink) !important; }
-.dict-panel-head-left { display: flex; align-items: center; gap: 8px; }
-.dict-panel-head-left .seg-control { margin-left: 8px !important; }
+.dict-count-badge { margin-left: 5px; font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .dict-panel-body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 !important;
   overflow: hidden;
-  background: var(--bg-card);
 }
 .dict-panel-searchbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 12px 16px;
+  gap: 4px;
+  padding: 8px 12px 10px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--hairline);
   position: relative;
@@ -2730,9 +2771,9 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
 .dict-search-input-wrap { position: relative; flex: 1; min-width: 0; }
 .dict-search-input {
   width: 100%;
-  height: 38px;
-  padding: 0 14px;
-  font-size: 16px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 15px;
   font-family: var(--font-jp);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-sm);
@@ -2746,8 +2787,9 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
 }
-.dict-search-input::placeholder { font-size: 14px; color: var(--ink-faint); }
-.dict-panel-searchbar .btn { height: 38px; padding: 0 16px; }
+.dict-search-input::placeholder { font-size: 13px; color: var(--ink-faint); }
+.dict-panel-searchbar .btn { height: 32px; padding: 0 12px; }
+.dict-panel-searchbar .btn-sm { padding: 0 8px; }
 .dict-panel-searchbar .cw-btn { height: 32px; width: 32px; border: 1px solid var(--border); background: var(--bg-card); }
 .dict-suggest-list {
   display: none;
@@ -2802,8 +2844,10 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 20px;
+  margin-top: 8px;
+  padding: 12px;
   background: var(--bg-subtle);
+  border-top: 1px solid var(--hairline);
 }
 .dict-mgr-toolbar {
   display: flex;
@@ -2812,7 +2856,8 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
-.dict-mgr-note { font-size: 12px; color: var(--ink-muted); margin-left: auto; }
+.dict-mgr-note { font-size: 12px; color: var(--ink-muted); }
+.dict-mgr-text { display: flex; flex-direction: column; min-width: 0; }
 .dict-mgr-section-label {
   font-size: 12.5px;
   font-weight: 600;
@@ -3002,19 +3047,6 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 /* ---------------------------------------------------------------------------
    AI agent
    --------------------------------------------------------------------------- */
-aside.ai-agent-rail {
-  width: var(--ai-rail-width, 360px);
-  min-width: 280px;
-  max-width: 680px;
-  background: var(--bg-card);
-  border-left: 1px solid var(--hairline);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  z-index: 22;
-  flex-shrink: 0;
-}
-aside.ai-agent-rail.collapsed { display: none; }
 .ai-agent-head {
   padding: 10px 12px;
   border-bottom: 1px solid var(--hairline);
@@ -5013,10 +5045,9 @@ html.cw-popout-window header.topbar,
 html.cw-popout-window #sourceViewerPane,
 html.cw-popout-window #sourceViewerResizer,
 html.cw-popout-window .primary-stage,
-html.cw-popout-window #notesRailResizer,
-html.cw-popout-window #notesRail,
-html.cw-popout-window #aiAgentResizer,
-html.cw-popout-window #aiAgentRail,
+html.cw-popout-window #sideRailResizer,
+html.cw-popout-window #sideRail,
+html.cw-popout-window #dictQuickDockBtn,
 html.cw-popout-window #aiRunUndoBar,
 html.cw-popout-window .cw-dock-resizer,
 html.cw-popout-window .cw-float-handle,

@@ -14,7 +14,9 @@ const dictState = {
   popEntryView: {}, // { [dictId]: { idx, mode: 'single' | 'split' } }
   popHistory: [],
   popHistIdx: -1,
-  // Full dictionary panel state (hidden by default)
+  // Where the dictionary opens: "dock" (right sidebar) | "float" (the popover above); remembered
+  placement: "dock",
+  // Sidebar tab state; panelOpen is set by the sidebar (onDictRailVisibility)
   panelOpen: false,
   panelView: "search", // "search" | "manage"
   panelQuery: "",
@@ -30,10 +32,12 @@ const dictState = {
 window.addEventListener("message", (ev) => {
   const data = ev && ev.data;
   if (!data || data.type !== "dict-entry-jump" || !data.word) return;
-  if (dictState.panelOpen) {
-    performPanelDictLookup(data.word, data.dictId || "");
-  } else {
+  const pop = document.getElementById("dictQuickPopover");
+  const fromPopover = Boolean(pop) && Array.from(pop.querySelectorAll("iframe")).some(f => f.contentWindow === ev.source);
+  if (fromPopover) {
     performQuickDictLookup(data.word, null, data.dictId || "");
+  } else {
+    performPanelDictLookup(data.word, data.dictId || "");
   }
 });
 
@@ -56,7 +60,7 @@ async function ensureDictListLoaded(forceReload) {
 function updateDictTopbarBadge() {
   const btn = document.getElementById("dictPanelToggleBtn");
   if (!btn) return;
-  btn.classList.toggle("active", dictState.panelOpen);
+  btn.classList.toggle("active", dictState.panelOpen || dictState.popOpen);
 }
 
 function cleanSelectedLookupText(raw) {
@@ -147,11 +151,7 @@ window.quickLookupPendingSelection = function(ev) {
   const word = getSelectedTextForDict();
   captureDictSourceTarget();
   if (typeof hideHlToolbar === "function") hideHlToolbar();
-  if (!word) {
-    openQuickDictPopover("", rect);
-    return;
-  }
-  performQuickDictLookup(word, rect);
+  lookUpInDictionary(word, rect);
 };
 
 window.quickLookupActiveSelection = function() {
@@ -159,11 +159,46 @@ window.quickLookupActiveSelection = function() {
   const word = getSelectedTextForDict();
   captureDictSourceTarget();
   if (typeof hideHlToolbar === "function") hideHlToolbar();
-  if (!word) {
-    openQuickDictPopover("", rect);
-    return;
+  lookUpInDictionary(word, rect);
+};
+
+// The separate editor window has no sidebar, so the dictionary always floats there
+function isDictFloating() {
+  return dictState.placement === "float" || (typeof IS_CW_POPOUT !== "undefined" && IS_CW_POPOUT);
+}
+
+// Looks a word up wherever the dictionary currently lives (no word: opens it, ready to type)
+function lookUpInDictionary(word, anchorRect) {
+  if (isDictFloating()) {
+    if (word) performQuickDictLookup(word, anchorRect || null);
+    else openQuickDictPopover("", anchorRect || null);
+  } else {
+    openDictionaryPanel("search", word || "");
   }
-  performQuickDictLookup(word, rect);
+}
+
+// Sidebar -> floating window, keeping the word and dictionary on screen
+window.popOutDictionary = function() {
+  const q = dictState.panelQuery;
+  const did = dictState.panelActiveDictId;
+  dictState.placement = "float";
+  if (isSideRailTabVisible("dict")) {
+    if (sideRail.beforeDict) showSideRailTab(sideRail.beforeDict);
+    else closeSideRail();
+  }
+  saveUiPreferences();
+  if (q) performQuickDictLookup(q, null, did);
+  else openQuickDictPopover("", null);
+};
+
+// Floating window -> sidebar
+window.dockDictionary = function() {
+  const q = dictState.popOpen ? dictState.popQuery : "";
+  const did = dictState.popActiveDictId;
+  dictState.placement = "dock";
+  closeQuickDictPopover();
+  openDictionaryPanel("search", q, did);
+  saveUiPreferences();
 };
 
 // ============================================================================
@@ -385,6 +420,7 @@ function openQuickDictPopover(initialQuery, anchorRect) {
   if (!pop) return;
   dictState.popOpen = true;
   pop.classList.add("open");
+  updateDictTopbarBadge();
   positionQuickDictPopover(anchorRect);
   ensureDictListLoaded(false);
   renderQuickDictPopover();
@@ -400,6 +436,7 @@ window.closeQuickDictPopover = function() {
   const pop = document.getElementById("dictQuickPopover");
   if (pop) pop.classList.remove("open");
   dictState.popOpen = false;
+  updateDictTopbarBadge();
 };
 
 async function performQuickDictLookup(rawQuery, anchorRect, preferDictId, skipHistoryPush) {
@@ -500,8 +537,8 @@ function renderQuickDictPopover(overrideMsg) {
     tabsEl.innerHTML = "";
     const enabledCount = dictState.dictionaries.filter(d => d.enabled).length;
     const hint = enabledCount === 0
-      ? `No active dictionaries configured. Click <strong>Open in Dictionary</strong> → <strong>Manage</strong> to add your dictionary folder.`
-      : `No exact entry found for「${escapeHtml(dictState.popQuery)}」across ${enabledCount} active dictionaries. Try shortening inflected endings (e.g., verb/adjective stem) or open the full Dictionary panel for prefix suggestions.`;
+      ? `No active dictionaries configured. Put the dictionary back in the sidebar and choose <strong>Manage</strong> to add your dictionary folder.`
+      : `No exact entry found for「${escapeHtml(dictState.popQuery)}」across ${enabledCount} active dictionaries. Try shortening inflected endings (e.g., verb/adjective stem) or dock the dictionary in the sidebar for suggestions as you type.`;
     bodyEl.innerHTML = `<div class="dict-status-msg">${hint}</div>`;
     return;
   }
@@ -512,11 +549,13 @@ function renderQuickDictPopover(overrideMsg) {
   renderDictEntryPanes(bodyEl, activeGroup.entries, false, activeGroup.dictId, activeGroup.matchedQuery || "");
 }
 
-function promoteQuickDictToPanel() {
-  const q = dictState.popQuery;
-  const did = dictState.popActiveDictId;
-  closeQuickDictPopover();
-  openDictionaryPanel("search", q, did);
+function flashDictButton(id, text) {
+  const btn = document.getElementById(id);
+  if (!btn || btn.dataset.flashing) return;
+  const label = btn.textContent;
+  btn.dataset.flashing = "1";
+  btn.textContent = text;
+  setTimeout(() => { btn.textContent = label; delete btn.dataset.flashing; }, 1600);
 }
 
 function copyDictEntryToClipboardOrNote(mode, source) {
@@ -543,6 +582,7 @@ function copyDictEntryToClipboardOrNote(mode, source) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(citation).catch(() => {});
     }
+    if (source === "panel") flashDictButton("dictPanelCopyBtn", "Copied ✓");
     return;
   }
 
@@ -643,9 +683,12 @@ function copyDictEntryToClipboardOrNote(mode, source) {
     m.notes.push({ text: citation, updatedAt: nowMs });
   }
 
-  const rail = document.getElementById("notesRail");
-  if (rail && rail.classList.contains("collapsed") && typeof toggleNotesRail === "function") {
-    toggleNotesRail();
+  // From the sidebar, stay on the dictionary entry and confirm on the button; from the floating
+  // window, show the new note
+  if (source === "panel") {
+    flashDictButton("dictPanelNoteBtn", "Added to Notes ✓");
+  } else {
+    showSideRailTab("notes");
   }
   if (typeof setNotesRailTab === "function") setNotesRailTab("notes");
   if (typeof saveState === "function") saveState(doc.id);
@@ -654,42 +697,52 @@ function copyDictEntryToClipboardOrNote(mode, source) {
 }
 
 // ============================================================================
-// 2. SEPARATE HIDDEN-BY-DEFAULT DICTIONARY PANEL (SEARCH + MANAGE)
+// 2. DICTIONARY TAB IN THE RIGHT SIDEBAR (SEARCH + MANAGE)
 // ============================================================================
 
 window.toggleDictionaryPanel = function() {
-  if (dictState.panelOpen) {
-    closeDictionaryPanel();
+  if (isDictFloating()) {
+    if (dictState.popOpen) closeQuickDictPopover();
+    else openQuickDictPopover(dictState.popQuery, null);
+  } else if (dictState.panelOpen) {
+    closeSideRail();
   } else {
     openDictionaryPanel("search");
   }
 };
 
-function openDictionaryPanel(view, initialQuery, preferDictId) {
-  const modal = document.getElementById("dictPanelModal");
-  if (!modal) return;
-  dictState.panelOpen = true;
-  if (view) dictState.panelView = view;
-  modal.classList.add("open");
+// Called by the sidebar (app.js) whenever its tabs change
+function onDictRailVisibility(visible) {
+  const wasOpen = dictState.panelOpen;
+  dictState.panelOpen = visible;
   updateDictTopbarBadge();
+  if (!visible || wasOpen) return;
+  // Leave an entry that is already there alone, so coming back to the tab keeps the reading place
+  const body = document.getElementById("dictPanelBody");
+  if (body && !body.firstElementChild) {
+    renderDictionaryPanel();
+    ensureDictListLoaded(false).then(() => { if (!dictState.panelQuery) renderDictionaryPanel(); });
+  }
+}
+
+function openDictionaryPanel(view, initialQuery, preferDictId) {
+  const query = typeof initialQuery === "string" ? initialQuery.trim() : "";
+  const viewChanged = Boolean(view) && view !== dictState.panelView;
+  if (view) dictState.panelView = view;
+  showSideRailTab("dict");
+  if (viewChanged) renderDictionaryPanel();
 
   ensureDictListLoaded(false).then(() => {
-    renderDictionaryPanel();
-    if (typeof initialQuery === "string" && initialQuery.trim()) {
-      performPanelDictLookup(initialQuery, preferDictId || "");
+    if (query) {
+      performPanelDictLookup(query, preferDictId || "");
     } else if (dictState.panelView === "search") {
       const inp = document.getElementById("dictPanelSearchInput");
       if (inp) { inp.focus(); inp.select(); }
+    } else {
+      renderDictionaryPanel();
     }
   });
 }
-
-window.closeDictionaryPanel = function() {
-  const modal = document.getElementById("dictPanelModal");
-  if (modal) modal.classList.remove("open");
-  dictState.panelOpen = false;
-  updateDictTopbarBadge();
-};
 
 function setDictPanelView(view) {
   dictState.panelView = view;
@@ -865,10 +918,8 @@ function applyDictOrderToViews() {
   const byRank = (a, b) => (rank.has(a.dictId) ? rank.get(a.dictId) : 999) - (rank.has(b.dictId) ? rank.get(b.dictId) : 999);
   dictState.popResults.sort(byRank);
   dictState.panelResults.sort(byRank);
-  if (dictState.panelOpen) {
-    if (dictState.panelView === "manage") renderDictionaryPanel();
-    else renderDictResultTabs("panel");
-  }
+  if (dictState.panelView === "manage") renderDictionaryPanel();
+  else renderDictResultTabs("panel");
   if (dictState.popOpen) renderDictResultTabs("quick");
 }
 
@@ -971,7 +1022,7 @@ function renderDictionaryPanel(loadingMsg) {
 
   const enabledCount = dictState.dictionaries.filter(d => d.enabled).length;
   const countBadge = document.getElementById("dictPanelCountBadge");
-  if (countBadge) countBadge.textContent = `(${enabledCount}/${dictState.dictionaries.length})`;
+  if (countBadge) countBadge.textContent = dictState.dictionaries.length ? `${enabledCount}/${dictState.dictionaries.length}` : "";
 
   if (dictState.panelView === "manage") {
     const folderRows = dictState.folders.length
@@ -990,9 +1041,11 @@ function renderDictionaryPanel(loadingMsg) {
             <label class="dict-mgr-check">
               <input type="checkbox" ${d.enabled ? "checked" : ""} onchange="dictToggleEnabledAction('${escapeHtml(d.id)}', this.checked)">
               ${d.iconUrl ? `<img class="dict-mgr-icon" src="${escapeHtml(d.iconUrl)}" alt="">` : `<span class="dict-mgr-icon-fallback">辞</span>`}
-              <span class="dict-mgr-name">${escapeHtml(d.name)}</span>
+              <span class="dict-mgr-text">
+                <span class="dict-mgr-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
+                <span class="dict-mgr-meta">${Number(d.entries || 0).toLocaleString()} entries${d.hasMdd ? " · MDD" : ""}${d.hasCss ? " · CSS" : ""}</span>
+              </span>
             </label>
-            <span class="dict-mgr-meta">${Number(d.entries || 0).toLocaleString()} entries${d.hasMdd ? " · MDD" : ""}${d.hasCss ? " · CSS" : ""}</span>
             <div class="dict-mgr-actions">
               <button type="button" class="btn btn-sm" ${idx === 0 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', -1)" title="Move up">↑</button>
               <button type="button" class="btn btn-sm" ${idx === dictState.dictionaries.length - 1 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', 1)" title="Move down">↓</button>
@@ -1018,6 +1071,7 @@ function renderDictionaryPanel(loadingMsg) {
   }
 
   // Search view
+  const typingInSearch = document.activeElement && document.activeElement.id === "dictPanelSearchInput";
   const canBack = dictState.panelHistIdx > 0;
   const canFwd = dictState.panelHistIdx >= 0 && dictState.panelHistIdx < dictState.panelHistory.length - 1;
 
@@ -1026,7 +1080,7 @@ function renderDictionaryPanel(loadingMsg) {
       <button type="button" class="btn btn-sm" ${canBack ? "" : "disabled"} onclick="panelDictStepHistory(-1)" title="Back">←</button>
       <button type="button" class="btn btn-sm" ${canFwd ? "" : "disabled"} onclick="panelDictStepHistory(1)" title="Forward">→</button>
       <div class="dict-search-input-wrap">
-        <input type="text" id="dictPanelSearchInput" class="dict-search-input" value="${escapeHtml(dictState.panelQuery || "")}" placeholder="Search headword in ${enabledCount} local dictionaries (e.g., あはれ, 霊異, もののあはれ)…" oninput="onDictPanelSearchInput(this.value)" onkeydown="if(event.key==='Enter'){performPanelDictLookup(this.value);}">
+        <input type="text" id="dictPanelSearchInput" class="dict-search-input" value="${escapeHtml(dictState.panelQuery || "")}" placeholder="Search ${enabledCount} dictionaries…" oninput="onDictPanelSearchInput(this.value)" onkeydown="if(event.key==='Enter'){performPanelDictLookup(this.value);}">
         <div class="dict-suggest-list" id="dictSuggestList"></div>
       </div>
       <button type="button" class="btn active" onclick="performPanelDictLookup(document.getElementById('dictPanelSearchInput').value)">Search</button>
@@ -1034,13 +1088,17 @@ function renderDictionaryPanel(loadingMsg) {
     <div class="dict-panel-tabs" id="dictPanelResultTabs"></div>
     <div class="dict-panel-entries" id="dictPanelEntries"></div>
     <div class="dict-panel-footer">
-      <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('copy', 'panel')" ${dictState.panelResults.length ? "" : "disabled"}>Copy Excerpt</button>
-      <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('note', 'panel')" ${dictState.panelResults.length ? "" : "disabled"}>+ Add to Active Sentence Note</button>
-      <span style="margin-left:auto;font-size:11px;color:var(--ink-faint);">Select any word in the text and press ⌘D for Quick Look</span>
+      <button type="button" class="btn btn-sm" id="dictPanelCopyBtn" onclick="copyDictEntryToClipboardOrNote('copy', 'panel')" ${dictState.panelResults.length ? "" : "disabled"}>Copy Excerpt</button>
+      <button type="button" class="btn btn-sm" id="dictPanelNoteBtn" title="Add this entry as a note on the word you looked up, or the active sentence" onclick="copyDictEntryToClipboardOrNote('note', 'panel')" ${dictState.panelResults.length ? "" : "disabled"}>+ Add to Note</button>
     </div>
   `;
 
-  const tabsEl = document.getElementById("dictPanelResultTabs");
+  if (typingInSearch) {
+    const inp = document.getElementById("dictPanelSearchInput");
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+
   const entriesEl = document.getElementById("dictPanelEntries");
 
   if (loadingMsg) {
@@ -1049,7 +1107,7 @@ function renderDictionaryPanel(loadingMsg) {
   }
 
   if (!dictState.panelQuery) {
-    entriesEl.innerHTML = `<div class="dict-status-msg">Enter a word above to search across ${enabledCount} enabled offline MDict dictionaries, or click <strong>Manage</strong> to choose folders and reorder priority.</div>`;
+    entriesEl.innerHTML = `<div class="dict-status-msg">Enter a word above to search across ${enabledCount} enabled offline MDict dictionaries, or select a word in the text and press ⌘D. <strong>Manage</strong> chooses folders and the order of dictionaries.</div>`;
     return;
   }
 
@@ -1194,9 +1252,6 @@ function renderDictionaryPanel(loadingMsg) {
     if (ev.key === "Escape") {
       if (dictState.popOpen) {
         closeQuickDictPopover();
-        ev.stopPropagation();
-      } else if (dictState.panelOpen) {
-        closeDictionaryPanel();
         ev.stopPropagation();
       }
     }

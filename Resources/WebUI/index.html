@@ -154,17 +154,17 @@
         <span id="roleLabel"></span>
       </button>
 
-      <button type="button" class="tb-btn" id="dictPanelToggleBtn" onclick="toggleDictionaryPanel()" title="Open Built-in Offline Dictionary (⌥⌘D)">
+      <button type="button" class="tb-btn" id="dictPanelToggleBtn" onclick="toggleDictionaryPanel()" title="Show/Hide Dictionary (⌥⌘D)">
         <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 3.25C3.9 2.75 5.85 2.95 8 4.1C10.15 2.95 12.1 2.75 13.75 3.25V12.6C12.1 12.1 10.15 12.3 8 13.45C5.85 12.3 3.9 12.1 2.25 12.6V3.25Z"/><line x1="8" y1="4.1" x2="8" y2="13.45"/></svg>
         <span>Dict</span>
       </button>
 
-      <button type="button" class="tb-btn" id="aiAgentToggleBtn" onclick="toggleAiAgentPanel()" title="Open Workbench AI Agent (⌥⌘A)">
+      <button type="button" class="tb-btn" id="aiAgentToggleBtn" onclick="toggleAiAgentPanel()" title="Show/Hide AI Agent (⌥⌘A)">
         <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg>
         <span>AI</span>
       </button>
 
-      <button type="button" class="tb-btn active" id="notesRailToggleBtn" onclick="toggleNotesRail()" title="Show/Hide Notes &amp; Comments Inspector (⌥⌘N)">
+      <button type="button" class="tb-btn active" id="notesRailToggleBtn" onclick="toggleNotesRail()" title="Show/Hide Notes &amp; Comments (⌥⌘N)">
         <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>
         <span>Notes</span>
       </button>
@@ -265,49 +265,65 @@
       </section>
     </div>
 
-    <!-- Persistent Horizontal Editorial Notes Panel -->
-    <div class="panel-resizer-v" id="notesRailResizer" title="Drag to resize Notes panel (double-click to reset)"></div>
-    <aside class="notes-rail" id="notesRail">
-      <div class="notes-rail-head">
-        <div class="notes-rail-head-top">
-          <div class="rail-tabs">
-            <button type="button" class="rail-tab-btn active" id="railTabNotes" onclick="setNotesRailTab('notes')">Notes <span class="rail-cnt" id="notesRailCount">0</span></button>
-            <button type="button" class="rail-tab-btn is-comments-tab" id="railTabComments" onclick="setNotesRailTab('comments')">Comments <span class="rail-cnt" id="commentsRailCount">0</span></button>
-          </div>
-          <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="toggleNotesRail()" title="Hide side panel (⌥⌘N)">✕</button>
-        </div>
-        <div class="notes-rail-sub" id="notesRailSub">Exported as Word &amp; Markdown footnotes</div>
+    <!-- Right sidebar: Dictionary, AI and Notes as tabs (one visible at a time) -->
+    <div class="panel-resizer-v" id="sideRailResizer" title="Drag to resize the sidebar (double-click to reset)"></div>
+    <aside class="side-rail" id="sideRail">
+      <div class="side-rail-tabs" role="tablist" aria-label="Sidebar">
+        <button type="button" class="side-rail-tab" role="tab" id="sideTab_dict" aria-controls="dictRail" onclick="selectSideRailTab('dict')" title="Dictionary (⌥⌘D)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 3.25C3.9 2.75 5.85 2.95 8 4.1C10.15 2.95 12.1 2.75 13.75 3.25V12.6C12.1 12.1 10.15 12.3 8 13.45C5.85 12.3 3.9 12.1 2.25 12.6V3.25Z"/><line x1="8" y1="4.1" x2="8" y2="13.45"/></svg><span>Dictionary</span></button>
+        <button type="button" class="side-rail-tab" role="tab" id="sideTab_ai" aria-controls="aiAgentRail" onclick="selectSideRailTab('ai')" title="AI Agent (⌥⌘A)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg><span>AI</span></button>
+        <button type="button" class="side-rail-tab active" role="tab" id="sideTab_notes" aria-controls="notesRail" onclick="selectSideRailTab('notes')" title="Notes &amp; Comments (⌥⌘N)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 2.5H12.75V10L9.5 13.5H3.25V2.5Z"/><path d="M9.5 13.5V10H12.75"/><line x1="5.5" y1="5.5" x2="10.5" y2="5.5"/><line x1="5.5" y1="8" x2="8.5" y2="8"/></svg><span>Notes</span></button>
+        <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="closeSideRail()" title="Hide sidebar">✕</button>
       </div>
-      <div class="notes-rail-body" id="notesRailBody"></div>
-    </aside>
 
-    <!-- Resizable In-App AI Scholar & Agent Panel -->
-    <div class="panel-resizer-v hidden" id="aiAgentResizer" title="Drag to resize AI Agent panel (double-click to reset)"></div>
-    <aside class="ai-agent-rail collapsed" id="aiAgentRail">
-      <div class="ai-agent-head">
-        <div class="ai-agent-head-top">
-          <span class="ai-agent-title">
-            <svg class="ai-head-sparkle" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-            <span>AI Agent</span>
-          </span>
-          <div class="ai-agent-head-actions">
-            <button type="button" class="tb-btn tb-icon-only ai-head-icon-btn" onclick="openSettingsModal()" title="AI Keys &amp; Settings (⌘,)">
-              <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            </button>
-            <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="toggleAiAgentPanel()" title="Hide AI Agent (⌥⌘A)">✕</button>
+      <section class="dict-rail collapsed" id="dictRail" role="tabpanel" aria-labelledby="sideTab_dict">
+        <div class="dict-rail-head">
+          <div class="seg-control">
+            <button type="button" id="dictPanelTabSearch" class="active" onclick="setDictPanelView('search')">Search</button>
+            <button type="button" id="dictPanelTabManage" onclick="setDictPanelView('manage')">Manage <span id="dictPanelCountBadge" class="dict-count-badge"></span></button>
+          </div>
+          <button type="button" class="tb-btn tb-icon-only ai-head-icon-btn" onclick="popOutDictionary()" title="Pop out as a floating window"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3H3.75C3.06 3 2.5 3.56 2.5 4.25V12.25C2.5 12.94 3.06 13.5 3.75 13.5H11.75C12.44 13.5 13 12.94 13 12.25V9.5"/><path d="M9.5 2.5H13.5V6.5"/><line x1="13.25" y1="2.75" x2="7.75" y2="8.25"/></svg></button>
+        </div>
+        <div class="dict-panel-body" id="dictPanelBody"></div>
+      </section>
+
+      <section class="ai-agent-rail collapsed" id="aiAgentRail" role="tabpanel" aria-labelledby="sideTab_ai">
+        <div class="ai-agent-head">
+          <div class="ai-agent-head-top">
+            <span class="ai-agent-title">
+              <svg class="ai-head-sparkle" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+              <span>AI Agent</span>
+            </span>
+            <div class="ai-agent-head-actions">
+              <button type="button" class="tb-btn tb-icon-only ai-head-icon-btn" onclick="openSettingsModal()" title="AI Keys &amp; Settings (⌘,)">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="aiAgentProviderBar"></div>
+        </div>
+        <div class="ai-agent-body" id="aiAgentBody"></div>
+        <div class="ai-agent-composer">
+          <textarea id="aiAgentInput" class="ai-agent-textarea" rows="2" placeholder="Ask about grammar, generate 書き下し / English, add footnotes, or edit text…" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();submitAiAgentMessage();}"></textarea>
+          <div class="ai-composer-actions">
+            <span class="ai-composer-hint">Enter to send · Shift+Enter for new line</span>
+            <button type="button" class="btn btn-sm active" id="aiAgentSendBtn" onclick="submitAiAgentMessage()">Send</button>
+            <button type="button" class="btn btn-sm" id="aiAgentStopBtn" style="display:none;" onclick="stopAiAgentRun()">Stop</button>
           </div>
         </div>
-        <div id="aiAgentProviderBar"></div>
-      </div>
-      <div class="ai-agent-body" id="aiAgentBody"></div>
-      <div class="ai-agent-composer">
-        <textarea id="aiAgentInput" class="ai-agent-textarea" rows="2" placeholder="Ask about grammar, generate 書き下し / English, add footnotes, or edit text…" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();submitAiAgentMessage();}"></textarea>
-        <div class="ai-composer-actions">
-          <span class="ai-composer-hint">Enter to send · Shift+Enter for new line</span>
-          <button type="button" class="btn btn-sm active" id="aiAgentSendBtn" onclick="submitAiAgentMessage()">Send</button>
-          <button type="button" class="btn btn-sm" id="aiAgentStopBtn" style="display:none;" onclick="stopAiAgentRun()">Stop</button>
+      </section>
+
+      <section class="notes-rail" id="notesRail" role="tabpanel" aria-labelledby="sideTab_notes">
+        <div class="notes-rail-head">
+          <div class="notes-rail-head-top">
+            <div class="rail-tabs">
+              <button type="button" class="rail-tab-btn active" id="railTabNotes" onclick="setNotesRailTab('notes')">Notes <span class="rail-cnt" id="notesRailCount">0</span></button>
+              <button type="button" class="rail-tab-btn is-comments-tab" id="railTabComments" onclick="setNotesRailTab('comments')">Comments <span class="rail-cnt" id="commentsRailCount">0</span></button>
+            </div>
+          </div>
+          <div class="notes-rail-sub" id="notesRailSub">Exported as Word &amp; Markdown footnotes</div>
         </div>
-      </div>
+        <div class="notes-rail-body" id="notesRailBody"></div>
+      </section>
     </aside>
   </div>
 
@@ -417,23 +433,6 @@
   </div>
 </div>
 
-<!-- Separate Hidden-by-Default Dictionary Panel Modal -->
-<div class="modal-backdrop" id="dictPanelModal" onclick="if(event.target===this) closeDictionaryPanel();">
-  <div class="modal-card dict-panel-card">
-    <div class="modal-head dict-panel-head">
-      <div class="dict-panel-head-left">
-        <span>Dictionaries <span id="dictPanelCountBadge" style="font-weight:400;opacity:0.75;"></span></span>
-        <div class="seg-control" style="margin-left:10px;">
-          <button type="button" id="dictPanelTabSearch" class="active" onclick="setDictPanelView('search')">Search</button>
-          <button type="button" id="dictPanelTabManage" onclick="setDictPanelView('manage')">Manage</button>
-        </div>
-      </div>
-      <button type="button" class="cw-btn" onclick="closeDictionaryPanel()" title="Close Dictionary (Esc)">✕</button>
-    </div>
-    <div class="modal-body dict-panel-body" id="dictPanelBody"></div>
-  </div>
-</div>
-
 <!-- Floating Quick-Look Dictionary Popover -->
 <section class="dict-quick-popover" id="dictQuickPopover">
   <div class="dict-resize-handle is-n" data-resize="n" aria-hidden="true"></div>
@@ -448,7 +447,7 @@
     <button type="button" class="cw-btn" id="dictQuickBackBtn" onclick="quickDictStepHistory(-1)" title="Back" disabled>←</button>
     <button type="button" class="cw-btn" id="dictQuickFwdBtn" onclick="quickDictStepHistory(1)" title="Forward" disabled>→</button>
     <input type="text" id="dictQuickInput" class="dict-quick-input" placeholder="Quick lookup…" onkeydown="if(event.key==='Enter'){performQuickDictLookup(this.value, null);}">
-    <button type="button" class="cw-btn" onclick="promoteQuickDictToPanel()" title="Open in full Dictionary panel">↗</button>
+    <button type="button" class="cw-btn" id="dictQuickDockBtn" onclick="dockDictionary()" title="Put back in the right sidebar"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     <button type="button" class="cw-btn" onclick="closeQuickDictPopover()" title="Close (Esc)">✕</button>
   </div>
   <div class="dict-quick-tabs" id="dictQuickTabs"></div>
@@ -456,7 +455,6 @@
   <div class="dict-quick-footer">
     <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('copy', 'quick')">Copy</button>
     <button type="button" class="btn btn-sm" onclick="copyDictEntryToClipboardOrNote('note', 'quick')">+ Add to Note</button>
-    <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="promoteQuickDictToPanel()">Full Dictionary ↗</button>
   </div>
 </section>
 

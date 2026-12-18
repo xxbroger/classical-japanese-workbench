@@ -1273,23 +1273,20 @@ async function executeAgentToolCall(call, runId) {
 // ============================================================================
 
 window.toggleAiAgentPanel = function() {
-  const rail = document.getElementById("aiAgentRail");
-  const resizer = document.getElementById("aiAgentResizer");
-  const btn = document.getElementById("aiAgentToggleBtn");
-  if (!rail) return;
-  aiState.panelOpen = !aiState.panelOpen;
-  rail.classList.toggle("collapsed", !aiState.panelOpen);
-  if (resizer) resizer.classList.toggle("hidden", !aiState.panelOpen);
-  if (btn) btn.classList.toggle("active", aiState.panelOpen);
-
-  if (aiState.panelOpen) {
-    ensureAiConfigLoaded(false);
-    renderAiAgentHeaderControls();
-    renderAiAgentTranscript();
-    const inp = document.getElementById("aiAgentInput");
-    if (inp) inp.focus();
-  }
+  toggleSideRailTab("ai");
+  const inp = document.getElementById("aiAgentInput");
+  if (aiState.panelOpen && inp) inp.focus();
 };
+
+// Called by the sidebar (app.js) whenever its tabs change
+function onAiRailVisibility(visible) {
+  const wasOpen = aiState.panelOpen;
+  aiState.panelOpen = visible;
+  if (!visible || wasOpen) return;
+  ensureAiConfigLoaded(false);
+  renderAiAgentHeaderControls();
+  renderAiAgentTranscript();
+}
 
 function clearAiAgentChat() {
   if (aiState.running) return;

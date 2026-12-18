@@ -416,8 +416,7 @@ function flushLocalStateSaveNow() {
 
 const panelSizes = {
   sidebarWidth: null,
-  notesRailWidth: null,
-  aiRailWidth: null,
+  sideRailWidth: null,
   englishPaneWidth: null,
   cwBottomHeight: null,
   cwLeftWidth: null,
@@ -490,10 +489,8 @@ function applyPanelSizes() {
   const root = document.documentElement.style;
   if (panelSizes.sidebarWidth) root.setProperty("--sidebar-width", panelSizes.sidebarWidth + "px");
   else root.removeProperty("--sidebar-width");
-  if (panelSizes.notesRailWidth) root.setProperty("--notes-rail-width", panelSizes.notesRailWidth + "px");
-  else root.removeProperty("--notes-rail-width");
-  if (panelSizes.aiRailWidth) root.setProperty("--ai-rail-width", panelSizes.aiRailWidth + "px");
-  else root.removeProperty("--ai-rail-width");
+  if (panelSizes.sideRailWidth) root.setProperty("--side-rail-width", panelSizes.sideRailWidth + "px");
+  else root.removeProperty("--side-rail-width");
   if (panelSizes.englishPaneWidth) root.setProperty("--en-pane-width", panelSizes.englishPaneWidth + "px");
   else root.removeProperty("--en-pane-width");
   if (panelSizes.cwBottomHeight) root.setProperty("--cw-bottom-height", panelSizes.cwBottomHeight + "px");
@@ -503,10 +500,70 @@ function applyPanelSizes() {
   if (typeof windowMode !== "undefined" && windowMode === "float") applyCompanionFloatSize();
 }
 
-function syncNotesResizerVisibility() {
-  const nr = document.getElementById("notesRail");
-  const res = document.getElementById("notesRailResizer");
-  if (res && nr) res.classList.toggle("hidden", nr.classList.contains("collapsed"));
+// Right sidebar: one panel, three tabs. Each tab's section has the class "collapsed" unless it
+// is the one on screen, so `#notesRail.collapsed` means "the notes can't be seen right now".
+const SIDE_RAIL_TABS = {
+  dict: { section: "dictRail", button: "dictPanelToggleBtn" },
+  ai: { section: "aiAgentRail", button: "aiAgentToggleBtn" },
+  notes: { section: "notesRail", button: "notesRailToggleBtn" }
+};
+const sideRail = {
+  open: true,
+  tab: "notes",
+  beforeDict: "" // tab to go back to when the dictionary is popped out ("" = the sidebar was closed)
+};
+
+function isSideRailTabVisible(tab) {
+  return sideRail.open && sideRail.tab === tab;
+}
+
+function applySideRail() {
+  const rail = document.getElementById("sideRail");
+  const resizer = document.getElementById("sideRailResizer");
+  if (rail) rail.classList.toggle("collapsed", !sideRail.open);
+  if (resizer) resizer.classList.toggle("hidden", !sideRail.open);
+  Object.keys(SIDE_RAIL_TABS).forEach(tab => {
+    const visible = isSideRailTabVisible(tab);
+    const section = document.getElementById(SIDE_RAIL_TABS[tab].section);
+    const button = document.getElementById(SIDE_RAIL_TABS[tab].button);
+    const tabBtn = document.getElementById("sideTab_" + tab);
+    if (section) section.classList.toggle("collapsed", !visible);
+    if (button) button.classList.toggle("active", visible);
+    if (tabBtn) {
+      tabBtn.classList.toggle("active", sideRail.tab === tab);
+      tabBtn.setAttribute("aria-selected", sideRail.tab === tab ? "true" : "false");
+    }
+  });
+  if (typeof onAiRailVisibility === "function") onAiRailVisibility(isSideRailTabVisible("ai"));
+  if (typeof onDictRailVisibility === "function") onDictRailVisibility(isSideRailTabVisible("dict"));
+}
+
+function showSideRailTab(tab) {
+  if (!SIDE_RAIL_TABS[tab] || isSideRailTabVisible(tab)) return;
+  if (tab === "dict") sideRail.beforeDict = sideRail.open ? sideRail.tab : "";
+  sideRail.open = true;
+  sideRail.tab = tab;
+  applySideRail();
+  saveUiPreferences();
+}
+
+function closeSideRail() {
+  if (!sideRail.open) return;
+  sideRail.open = false;
+  applySideRail();
+  saveUiPreferences();
+}
+
+// Toolbar buttons and shortcuts: show that tab, or close the sidebar when it is already showing
+function toggleSideRailTab(tab) {
+  if (isSideRailTabVisible(tab)) closeSideRail();
+  else showSideRailTab(tab);
+}
+
+// Clicking a tab in the sidebar itself
+function selectSideRailTab(tab) {
+  if (tab === "dict" && typeof isDictFloating === "function" && isDictFloating()) dockDictionary();
+  else showSideRailTab(tab);
 }
 
 function applyRubyModeClass() {
@@ -529,8 +586,7 @@ function setRubyMode(mode) {
 
 function resetPanelLayoutSizes() {
   panelSizes.sidebarWidth = null;
-  panelSizes.notesRailWidth = null;
-  panelSizes.aiRailWidth = null;
+  panelSizes.sideRailWidth = null;
   panelSizes.englishPaneWidth = null;
   panelSizes.cwBottomHeight = null;
   panelSizes.cwLeftWidth = null;
@@ -553,7 +609,6 @@ function saveUiPreferences() {
   savePrefsTimer = setTimeout(() => {
     savePrefsTimer = null;
     const sidebarEl = document.getElementById("sidebar");
-    const notesEl = document.getElementById("notesRail");
     const prefs = {
       activeDocId,
       jpFontSize,
@@ -567,7 +622,9 @@ function saveUiPreferences() {
       showEnglishProductPane,
       windowMode,
       sidebarCollapsed: Boolean(sidebarEl && sidebarEl.classList.contains("collapsed")),
-      notesCollapsed: Boolean(notesEl && notesEl.classList.contains("collapsed")),
+      sideRailOpen: sideRail.open,
+      sideRailTab: sideRail.tab,
+      dictPlacement: typeof dictState !== "undefined" ? dictState.placement : "dock",
       panelSizes,
       cwHiddenLayersByDoc,
       cwLayerWeights,
@@ -632,16 +689,14 @@ function applySavedPreferences(rawPrefsJson) {
       const sb = document.getElementById("sidebar");
       if (sb) sb.classList.add("collapsed");
     }
-    if (p.notesCollapsed) {
-      const nr = document.getElementById("notesRail");
-      const btn = document.getElementById("notesRailToggleBtn");
-      if (nr) nr.classList.add("collapsed");
-      if (btn) btn.classList.remove("active");
-    }
+    if (p.dictPlacement === "float" && typeof dictState !== "undefined") dictState.placement = "float";
+    // notesCollapsed: saved by versions before the tabbed sidebar
+    sideRail.open = typeof p.sideRailOpen === "boolean" ? p.sideRailOpen : !p.notesCollapsed;
+    if (SIDE_RAIL_TABS[p.sideRailTab]) sideRail.tab = p.sideRailTab;
     if (p.panelSizes && typeof p.panelSizes === "object") {
       if (typeof p.panelSizes.sidebarWidth === "number") panelSizes.sidebarWidth = Math.min(520, Math.max(180, p.panelSizes.sidebarWidth));
-      if (typeof p.panelSizes.notesRailWidth === "number") panelSizes.notesRailWidth = Math.min(680, Math.max(220, p.panelSizes.notesRailWidth));
-      if (typeof p.panelSizes.aiRailWidth === "number") panelSizes.aiRailWidth = Math.min(680, Math.max(270, p.panelSizes.aiRailWidth));
+      const railWidth = [p.panelSizes.sideRailWidth, p.panelSizes.notesRailWidth].find(w => typeof w === "number");
+      if (railWidth) panelSizes.sideRailWidth = Math.min(720, Math.max(280, railWidth));
       if (typeof p.panelSizes.englishPaneWidth === "number") panelSizes.englishPaneWidth = Math.min(900, Math.max(220, p.panelSizes.englishPaneWidth));
       if (typeof p.panelSizes.cwBottomHeight === "number") panelSizes.cwBottomHeight = Math.min(720, Math.max(180, p.panelSizes.cwBottomHeight));
       if (typeof p.panelSizes.cwLeftWidth === "number") panelSizes.cwLeftWidth = Math.min(900, Math.max(300, p.panelSizes.cwLeftWidth));
@@ -659,7 +714,7 @@ function applySavedPreferences(rawPrefsJson) {
     if (typeof loadSourceViewerPrefs === "function") {
       loadSourceViewerPrefs(p);
     }
-    syncNotesResizerVisibility();
+    applySideRail();
   } catch (e) {}
 }
 
@@ -3385,7 +3440,7 @@ document.addEventListener("click", (e) => {
   const target = e.target;
   if (!target || !target.closest) return;
   if (!target.closest("#primaryCanvasHost") && !target.closest(".primary-stage")) return;
-  if (target.closest(".doc-sent, mark[data-hl-id], .fn-badge, .comment-badge, [data-pop], button, a, input, textarea, select, #paratextBanner, #companionWindow, #notesRail, #popover, #hlToolbar, #dictQuickPopover, #dictPanelModal")) return;
+  if (target.closest(".doc-sent, mark[data-hl-id], .fn-badge, .comment-badge, [data-pop], button, a, input, textarea, select, #paratextBanner, #companionWindow, #sideRail, #popover, #hlToolbar, #dictQuickPopover")) return;
   const sel = window.getSelection();
   if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
   deselectAllCanvasSelections();
@@ -4798,13 +4853,7 @@ function buildDocumentComments(doc) {
 }
 
 function toggleNotesRail() {
-  const rail = document.getElementById("notesRail");
-  const btn = document.getElementById("notesRailToggleBtn");
-  if (!rail) return;
-  const collapsed = rail.classList.toggle("collapsed");
-  if (btn) btn.classList.toggle("active", !collapsed);
-  syncNotesResizerVisibility();
-  saveUiPreferences();
+  toggleSideRailTab("notes");
 }
 
 function renderCardTimestampRow(itemObj, timeId) {
@@ -7409,17 +7458,17 @@ function initStaticPanelResizers() {
     });
   }
 
-  const nrHandle = document.getElementById("notesRailResizer");
-  const nr = document.getElementById("notesRail");
-  if (nrHandle && nr) {
-    attachDragResizer(nrHandle, {
+  const srHandle = document.getElementById("sideRailResizer");
+  const sr = document.getElementById("sideRail");
+  if (srHandle && sr) {
+    attachDragResizer(srHandle, {
       cursor: "col-resize",
-      getStart: () => nr.getBoundingClientRect().width,
+      getStart: () => sr.getBoundingClientRect().width,
       onDrag: (startW, dx) => {
-        panelSizes.notesRailWidth = Math.round(Math.min(680, Math.max(220, startW - dx)));
+        panelSizes.sideRailWidth = Math.round(Math.min(720, Math.max(280, startW - dx)));
         applyPanelSizes();
       },
-      onReset: () => { panelSizes.notesRailWidth = null; }
+      onReset: () => { panelSizes.sideRailWidth = null; }
     });
   }
 
@@ -7453,21 +7502,7 @@ function initStaticPanelResizers() {
     });
   }
 
-  const aiHandle = document.getElementById("aiAgentResizer");
-  const aiRail = document.getElementById("aiAgentRail");
-  if (aiHandle && aiRail) {
-    attachDragResizer(aiHandle, {
-      cursor: "col-resize",
-      getStart: () => aiRail.getBoundingClientRect().width,
-      onDrag: (startW, dx) => {
-        panelSizes.aiRailWidth = Math.round(Math.min(680, Math.max(270, startW - dx)));
-        applyPanelSizes();
-      },
-      onReset: () => { panelSizes.aiRailWidth = null; }
-    });
-  }
-
-  syncNotesResizerVisibility();
+  applySideRail();
   initFramelessWindowDrag();
 }
 
