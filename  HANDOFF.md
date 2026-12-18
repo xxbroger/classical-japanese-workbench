@@ -98,10 +98,10 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 - **Editorial Layers**: `原文` → optional `書き下し` → parallel `English Translation` pane, with automatic sentence segmentation, 4-color highlights, scholarly **Notes** (exported as Word/Markdown footnotes), and private **Comments**.
 - **Export & Backup**: `.docx` (Word with footnotes), `.md` (shared Markdown), and `.json` full library backup/merge.
 
-- **Right sidebar (`#sideRail`, `app.js`)**: one panel with the tabs **Dictionary | AI | Notes**, one shared width (`panelSizes.sideRailWidth`), prefs `sideRailOpen` / `sideRailTab`. Use `showSideRailTab` / `toggleSideRailTab` / `closeSideRail`; `onDictRailVisibility` and `onAiRailVisibility` are told when their tab shows or hides.
-- **Memo pages (`memos.js`)**: `doc.memos = [{id, title, html, createdAt, updatedAt}]`, listed under the text in the library and opened in the main reading area (`#memoStage`).
+- **Right sidebar (`#sideRail`, `app.js`)**: one panel with the tabs **Dictionary | AI | Notes**, one shared width (`panelSizes.sideRailWidth`), prefs `sideRailOpen` / `sideRailTab`. One top-bar button (`toggleSideRail`) opens and closes it. Use `showSideRailTab` / `toggleSideRailTab` / `closeSideRail`; `onDictRailVisibility` and `onAiRailVisibility` are told when their tab shows or hides.
+- **Memo pages (`memos.js`)**: `doc.memos = [{id, title, html, createdAt, updatedAt}]`, listed under the text in the library. `#memoStage` sits beside the text (`memoView.dockSide`, width `panelSizes.memoWidth`) or, with `memoView.full`, over the reading area; `placeMemoStage` moves it. Call `uncoverText()` before showing something in the text: it closes a full-page memo and leaves one beside the text open.
   - `sanitizeMemoHtml` limits stored HTML to a short list of tags; anything loaded, pasted or imported goes through it.
-  - Memos have their own typing undo and are not part of the text's undo history. Any code that replaces a whole doc object must call `carryMemosOver(oldDoc, newDoc)`, or memos are lost.
+  - Memos have their own typing undo (used while the last click was in the memo, see `memoIsUndoTarget`) and are not part of the text's undo history. Any code that replaces a whole doc object must call `carryMemosOver(oldDoc, newDoc)`, or memos are lost.
   - Private by default: Word and shared Markdown exports leave them out (including the embedded data block) unless **Include memos** is ticked. JSON backups and the vault's `text.md` always include them.
   - Links open in the default browser through the bridge action `openExternalLink`.
   - Not covered yet: text/library search and the AI agent don't see memos, and the Windows/web edition doesn't know the `memos` field.

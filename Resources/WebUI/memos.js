@@ -16,8 +16,30 @@ const memoView = {
   memoId: "",        // "" = no memo open
   renderedHtml: "",  // stored html the editor on screen came from / was last saved to
   dirty: false,
-  timer: null
+  timer: null,
+  full: false,        // true = covers the reading area, false = beside the text (remembered)
+  dockSide: "right",  // side of the text it sits on (remembered)
+  inUse: false        // the last click or focus was in the memo, so undo belongs to it
 };
+
+function memoCoversText() {
+  return Boolean(memoView.memoId) && memoView.full;
+}
+
+function memoIsUndoTarget() {
+  return Boolean(memoView.memoId) && (memoView.full || memoView.inUse);
+}
+
+// Something in the text is about to be shown: a full-page memo gets out of the way, one beside the text stays
+function uncoverText() {
+  if (memoCoversText()) closeMemo();
+}
+
+function setMemoInUse(inUse) {
+  if (memoView.inUse === inUse) return;
+  memoView.inUse = inUse;
+  syncUndoRedoButtons();
+}
 
 // ---- Clean HTML ------------------------------------------------------------------
 
@@ -154,7 +176,8 @@ function openMemo(docId, memoId, focusTitle) {
   if (!findMemo(docId, memoId)) return;
   flushMemoEditor();
   if (docId !== activeDocId) selectDoc(docId);
-  else closeCompanionWindow();
+  else if (memoView.full) closeCompanionWindow();
+  memoView.inUse = true;
   memoView.docId = docId;
   memoView.memoId = memoId;
   renderMemoStage(true);
@@ -165,7 +188,64 @@ function openMemo(docId, memoId, focusTitle) {
   }
 }
 
-// Back to the text
+// Beside the text <-> over the whole reading area
+function toggleMemoFull() {
+  flushMemoEditor();
+  memoView.full = !memoView.full;
+  if (memoView.full) closeCompanionWindow();
+  renderMemoStage(true);
+  renderSidebar();
+  saveUiPreferences();
+}
+
+function toggleMemoDockSide() {
+  flushMemoEditor();
+  memoView.dockSide = memoView.dockSide === "left" ? "right" : "left";
+  renderMemoStage(true);
+  saveUiPreferences();
+}
+
+// Runs `change`, which makes the text column wider or narrower, without losing the reading place.
+// Vertical text is read from the right, so the distance from the right edge is what stays the same.
+function keepReadingPlace(change) {
+  const paper = document.getElementById("tategakiPaper");
+  const maxLeft = () => paper.scrollWidth - paper.clientWidth;
+  const fromRight = paper ? maxLeft() - paper.scrollLeft : 0;
+  const maxTop = paper ? paper.scrollHeight - paper.clientHeight : 0;
+  const topShare = maxTop > 0 ? paper.scrollTop / maxTop : 0;
+  change();
+  if (!paper) return;
+  if (document.body.classList.contains("jp-horizontal")) paper.scrollTop = topShare * (paper.scrollHeight - paper.clientHeight);
+  else paper.scrollLeft = Math.max(0, maxLeft() - fromRight);
+  updateTategakiScrollCues();
+}
+
+// Puts the memo where the current layout wants it
+function placeMemoStage(open) {
+  const stage = document.getElementById("memoStage");
+  const resizer = document.getElementById("memoResizer");
+  const split = document.querySelector(".main-split");
+  const stageBody = document.getElementById("stageBody");
+  const primary = document.querySelector(".primary-stage");
+  if (!stage || !resizer || !split || !stageBody || !primary) return;
+  const beside = open && !memoView.full;
+  stage.classList.toggle("is-full", memoView.full);
+  split.classList.toggle("has-memo", beside);
+  resizer.classList.toggle("hidden", !beside);
+  if (!open) return;
+  // Moving an element drops its focus, so only move it when it is in the wrong place
+  if (memoView.full) {
+    if (stage.parentNode !== primary) primary.appendChild(stage);
+  } else if (memoView.dockSide === "left") {
+    if (stageBody.previousElementSibling !== resizer || resizer.previousElementSibling !== stage) {
+      split.insertBefore(stage, stageBody);
+      split.insertBefore(resizer, stageBody);
+    }
+  } else if (stageBody.nextElementSibling !== resizer || resizer.nextElementSibling !== stage) {
+    stageBody.after(resizer, stage);
+  }
+}
+
 function closeMemo() {
   if (!memoView.memoId) return;
   flushMemoEditor();
@@ -244,7 +324,11 @@ const MEMO_TOOLS = [
   { cmd: "link", label: "Link", title: "Add, change or remove a link (⌘K). ⌘-click opens a link." }
 ];
 
-// Draws the memo page over the reading area. The text underneath keeps its layout and place.
+function memoHeadButton(js, title, paths) {
+  return `<button type="button" class="tb-btn tb-icon-only" onclick="${js}" title="${title}" aria-label="${title}"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true">${paths}</svg></button>`;
+}
+
+// Draws the memo, beside the text or over it. A covered text keeps its layout and place.
 // Without `force` it leaves the editor alone unless the memo was changed from elsewhere.
 function renderMemoStage(force) {
   const stage = document.getElementById("memoStage");
@@ -257,10 +341,15 @@ function renderMemoStage(force) {
     memoView.dirty = false;
   }
   const open = Boolean(hit);
-  stage.hidden = !open;
+  if (open || !stage.hidden) {
+    keepReadingPlace(() => {
+      stage.hidden = !open;
+      placeMemoStage(open);
+    });
+  }
   ["paratextBanner", "primaryCanvasHost"].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.inert = open;
+    if (el) el.inert = open && memoView.full;
   });
   syncUndoRedoButtons();
   if (!open) { stage.innerHTML = ""; return; }
@@ -273,9 +362,16 @@ function renderMemoStage(force) {
   memoView.dirty = false;
   stage.innerHTML = `
     <div class="memo-head">
-      <button type="button" class="tb-btn tb-ghost-action" onclick="closeMemo()" title="Back to the text">← <span class="memo-back-title">${escapeHtml((doc.title || doc.id).split("—")[0].trim())}</span></button>
+      ${memoView.full ? `<button type="button" class="tb-btn tb-ghost-action" onclick="closeMemo()" title="Back to the text">← <span class="memo-back-title">${escapeHtml((doc.title || doc.id).split("—")[0].trim())}</span></button>` : ""}
       <span class="memo-status" id="memoStatus"></span>
       ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="deleteMemo('${ltJs(doc.id)}', '${ltJs(memo.id)}')">Delete</button>` : ""}
+      ${memoView.full ? "" : memoHeadButton("toggleMemoDockSide()", `Move to the ${memoView.dockSide === "left" ? "right" : "left"} of the text`, memoView.dockSide === "left"
+        ? '<rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M10 2.5V13.5M4.25 8H7.5M6.1 6.4L7.7 8L6.1 9.6"/>'
+        : '<rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M6 2.5V13.5M11.75 8H8.5M9.9 6.4L8.3 8L9.9 9.6"/>')}
+      ${memoView.full
+        ? memoHeadButton("toggleMemoFull()", "Show beside the text", '<rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="8" y1="2.5" x2="8" y2="13.5"/>')
+        : memoHeadButton("toggleMemoFull()", "Fill the reading area", '<path d="M9.5 2.5H13.5V6.5M13.25 2.75L9.5 6.5M6.5 13.5H2.5V9.5M2.75 13.25L6.5 9.5"/>')}
+      ${memoHeadButton("closeMemo()", "Close memo", '<path d="M4 4L12 12M12 4L4 12"/>')}
     </div>
     ${isScribe ? `<div class="memo-toolbar" role="toolbar" aria-label="Formatting">${MEMO_TOOLS.map(t => t
       ? `<button type="button" class="memo-tool" data-memo-cmd="${t.cmd}" title="${t.title}">${t.label}</button>`
@@ -294,7 +390,7 @@ function renderMemoStage(force) {
 function updateMemoStatus() {
   const el = document.getElementById("memoStatus");
   const hit = findMemo(memoView.docId, memoView.memoId);
-  if (el && hit) el.textContent = `Private · edited ${formatNoteTimestamp(hit.memo.updatedAt)}`;
+  if (el && hit) el.textContent = el.title = `Private · edited ${formatNoteTimestamp(hit.memo.updatedAt)}`;
 }
 
 function updateMemoEmptyState() {
@@ -471,6 +567,7 @@ function memoHandlesCommand(cmd) {
   const body = document.getElementById("memoBody");
   if (!memoView.memoId || !body || !isScribe) return false;
   if (cmd === "undo" || cmd === "redo") {
+    if (!memoIsUndoTarget()) return false;
     if (document.activeElement !== document.getElementById("memoTitleInput")) body.focus();
     document.execCommand(cmd);
     markMemoDirty();
@@ -484,6 +581,12 @@ function memoHandlesCommand(cmd) {
 
 if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("selectionchange", () => { if (memoView.memoId) updateMemoToolbar(); });
+  // The top bar's own Undo and Redo buttons don't change whose undo it is
+  ["pointerdown", "focusin"].forEach(type => document.addEventListener(type, (ev) => {
+    const t = ev.target;
+    if (!memoView.memoId || !t || !t.closest || t.closest(".topbar")) return;
+    setMemoInUse(Boolean(t.closest("#memoStage")));
+  }, true));
 }
 
 // ---- Export ----------------------------------------------------------------------------

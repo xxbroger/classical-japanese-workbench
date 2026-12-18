@@ -154,21 +154,6 @@
         <span id="roleLabel"></span>
       </button>
 
-      <button type="button" class="tb-btn" id="dictPanelToggleBtn" onclick="toggleDictionaryPanel()" title="Show/Hide Dictionary (⌥⌘D)">
-        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 3.25C3.9 2.75 5.85 2.95 8 4.1C10.15 2.95 12.1 2.75 13.75 3.25V12.6C12.1 12.1 10.15 12.3 8 13.45C5.85 12.3 3.9 12.1 2.25 12.6V3.25Z"/><line x1="8" y1="4.1" x2="8" y2="13.45"/></svg>
-        <span>Dict</span>
-      </button>
-
-      <button type="button" class="tb-btn" id="aiAgentToggleBtn" onclick="toggleAiAgentPanel()" title="Show/Hide AI Agent (⌥⌘A)">
-        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg>
-        <span>AI</span>
-      </button>
-
-      <button type="button" class="tb-btn active" id="notesRailToggleBtn" onclick="toggleNotesRail()" title="Show/Hide Notes &amp; Comments (⌥⌘N)">
-        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>
-        <span>Notes</span>
-      </button>
-
       <div class="topbar-dropdown" id="exportDropdown">
         <button type="button" class="tb-btn" id="exportMenuBtn" onclick="toggleExportMenu(event)" title="Import, export and backups">
           <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 1.75H9.5L12.5 4.75V13.25C12.5 13.8 12.05 14.25 11.5 14.25H4.5C3.95 14.25 3.5 13.8 3.5 13.25V2.75C3.5 2.2 3.95 1.75 4.5 1.75Z"/><path d="M9.5 1.75V4.75H12.5"/><path d="M5.75 8.25H10.25"/><path d="M5.75 10.75H10.25"/></svg>
@@ -218,6 +203,10 @@
       </div>
       <input type="file" id="jsonImportFallbackInput" accept=".json,.md,.markdown,application/json,text/markdown" style="display:none;" onchange="handleFallbackFileImport(event)">
       <input type="file" id="mdImportFallbackInput" accept=".md,.markdown,text/markdown,text/plain" style="display:none;" onchange="handleFallbackMarkdownImport(event)">
+
+      <button type="button" class="tb-btn tb-icon-only active" id="sideRailToggleBtn" onclick="toggleSideRail()" title="Show/Hide Right Sidebar: Dictionary, AI, Notes">
+        <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg>
+      </button>
     </div>
   </header>
 
@@ -234,7 +223,6 @@
       <div class="primary-stage">
         <div class="paratext-banner" id="paratextBanner"></div>
         <div id="primaryCanvasHost" class="reading-canvas-row"></div>
-        <div id="memoStage" class="memo-stage" hidden></div>
       </div>
 
       <section class="companion-window mode-float" id="companionWindow">
@@ -266,6 +254,10 @@
       </section>
     </div>
 
+    <!-- Memo beside the text. The "full page" view moves #memoStage into .primary-stage (see placeMemoStage) -->
+    <div class="panel-resizer-v hidden" id="memoResizer" title="Drag to resize the memo (double-click to reset)"></div>
+    <aside id="memoStage" class="memo-stage" aria-label="Memo" hidden></aside>
+
     <!-- Right sidebar: Dictionary, AI and Notes as tabs (one visible at a time) -->
     <div class="panel-resizer-v" id="sideRailResizer" title="Drag to resize the sidebar (double-click to reset)"></div>
     <aside class="side-rail" id="sideRail">
@@ -273,7 +265,6 @@
         <button type="button" class="side-rail-tab" role="tab" id="sideTab_dict" aria-controls="dictRail" onclick="selectSideRailTab('dict')" title="Dictionary (⌥⌘D)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 3.25C3.9 2.75 5.85 2.95 8 4.1C10.15 2.95 12.1 2.75 13.75 3.25V12.6C12.1 12.1 10.15 12.3 8 13.45C5.85 12.3 3.9 12.1 2.25 12.6V3.25Z"/><line x1="8" y1="4.1" x2="8" y2="13.45"/></svg><span>Dictionary</span></button>
         <button type="button" class="side-rail-tab" role="tab" id="sideTab_ai" aria-controls="aiAgentRail" onclick="selectSideRailTab('ai')" title="AI Agent (⌥⌘A)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg><span>AI</span></button>
         <button type="button" class="side-rail-tab active" role="tab" id="sideTab_notes" aria-controls="notesRail" onclick="selectSideRailTab('notes')" title="Notes &amp; Comments (⌥⌘N)"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 2.5H12.75V10L9.5 13.5H3.25V2.5Z"/><path d="M9.5 13.5V10H12.75"/><line x1="5.5" y1="5.5" x2="10.5" y2="5.5"/><line x1="5.5" y1="8" x2="8.5" y2="8"/></svg><span>Notes</span></button>
-        <button type="button" class="tb-btn tb-icon-only rail-close-btn" onclick="closeSideRail()" title="Hide sidebar">✕</button>
       </div>
 
       <section class="dict-rail collapsed" id="dictRail" role="tabpanel" aria-labelledby="sideTab_dict">

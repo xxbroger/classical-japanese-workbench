@@ -50,17 +50,10 @@ async function ensureDictListLoaded(forceReload) {
       dictState.dictionaries = res.dictionaries;
       dictState.folders = Array.isArray(res.folders) ? res.folders : [];
       dictState.loadedList = true;
-      updateDictTopbarBadge();
     }
   } catch (err) {
     console.warn("Dictionary list load error:", err);
   }
-}
-
-function updateDictTopbarBadge() {
-  const btn = document.getElementById("dictPanelToggleBtn");
-  if (!btn) return;
-  btn.classList.toggle("active", dictState.panelOpen || dictState.popOpen);
 }
 
 function cleanSelectedLookupText(raw) {
@@ -420,7 +413,6 @@ function openQuickDictPopover(initialQuery, anchorRect) {
   if (!pop) return;
   dictState.popOpen = true;
   pop.classList.add("open");
-  updateDictTopbarBadge();
   positionQuickDictPopover(anchorRect);
   ensureDictListLoaded(false);
   renderQuickDictPopover();
@@ -436,7 +428,6 @@ window.closeQuickDictPopover = function() {
   const pop = document.getElementById("dictQuickPopover");
   if (pop) pop.classList.remove("open");
   dictState.popOpen = false;
-  updateDictTopbarBadge();
 };
 
 async function performQuickDictLookup(rawQuery, anchorRect, preferDictId, skipHistoryPush) {
@@ -715,7 +706,6 @@ window.toggleDictionaryPanel = function() {
 function onDictRailVisibility(visible) {
   const wasOpen = dictState.panelOpen;
   dictState.panelOpen = visible;
-  updateDictTopbarBadge();
   if (!visible || wasOpen) return;
   // Leave an entry that is already there alone, so coming back to the tab keeps the reading place
   const body = document.getElementById("dictPanelBody");

@@ -433,16 +433,15 @@ window.openDocWithSourceViewer = function(docId) {
 window.buildBannerSourceActionsHtml = function(doc) {
   if (!doc) return "";
   const count = Array.isArray(doc.witnesses) ? doc.witnesses.length : 0;
-  const finderBtn = count > 0
-    ? `<button type="button" class="tb-btn tb-ghost-action" onclick="revealDocSourcesInFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')" title="Show this text's attachments in Finder">
+  if (!count) return ""; // the Add menu attaches the first file
+  const finderBtn = `<button type="button" class="tb-btn tb-ghost-action" onclick="revealDocSourcesInFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')" title="Show this text's attachments in Finder">
         <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.2C1.75 3.54 2.29 3 2.95 3H5.8L7.2 4.55H13.05C13.71 4.55 14.25 5.09 14.25 5.75V11.8C14.25 12.46 13.71 13 13.05 13H2.95C2.29 13 1.75 12.46 1.75 11.8V4.2Z"/></svg>
         <span>Show in Finder</span>
-      </button>`
-    : "";
+      </button>`;
   return `
     <button type="button" class="tb-btn tb-ghost-action" onclick="openManageSourcesModal('${escapeHtml(doc.id).replace(/'/g, "\\'")}')" title="Attach or manage PDFs and images (⌥⌘O)">
       <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 5.2L6.4 10.4C5.6 11.2 4.3 11.2 3.5 10.4C2.7 9.6 2.7 8.3 3.5 7.5L9.1 1.9C10.3 0.7 12.2 0.7 13.4 1.9C14.6 3.1 14.6 5 13.4 6.2L7.7 11.9C6.1 13.5 3.5 13.5 1.9 11.9"/></svg>
-      <span>${count > 0 ? `Attachments (${count})` : "+ Attach File"}</span>
+      <span>Attachments (${count})</span>
     </button>
     ${finderBtn}
   `;

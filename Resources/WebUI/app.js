@@ -420,6 +420,7 @@ function flushLocalStateSaveNow() {
 const panelSizes = {
   sidebarWidth: null,
   sideRailWidth: null,
+  memoWidth: null,
   englishPaneWidth: null,
   cwBottomHeight: null,
   cwLeftWidth: null,
@@ -492,6 +493,8 @@ function applyPanelSizes() {
   const root = document.documentElement.style;
   if (panelSizes.sidebarWidth) root.setProperty("--sidebar-width", panelSizes.sidebarWidth + "px");
   else root.removeProperty("--sidebar-width");
+  if (panelSizes.memoWidth) root.setProperty("--memo-width", panelSizes.memoWidth + "px");
+  else root.removeProperty("--memo-width");
   if (panelSizes.sideRailWidth) root.setProperty("--side-rail-width", panelSizes.sideRailWidth + "px");
   else root.removeProperty("--side-rail-width");
   if (panelSizes.englishPaneWidth) root.setProperty("--en-pane-width", panelSizes.englishPaneWidth + "px");
@@ -506,9 +509,9 @@ function applyPanelSizes() {
 // Right sidebar: one panel, three tabs. Each tab's section has the class "collapsed" unless it
 // is the one on screen, so `#notesRail.collapsed` means "the notes can't be seen right now".
 const SIDE_RAIL_TABS = {
-  dict: { section: "dictRail", button: "dictPanelToggleBtn" },
-  ai: { section: "aiAgentRail", button: "aiAgentToggleBtn" },
-  notes: { section: "notesRail", button: "notesRailToggleBtn" }
+  dict: { section: "dictRail" },
+  ai: { section: "aiAgentRail" },
+  notes: { section: "notesRail" }
 };
 const sideRail = {
   open: true,
@@ -525,13 +528,13 @@ function applySideRail() {
   const resizer = document.getElementById("sideRailResizer");
   if (rail) rail.classList.toggle("collapsed", !sideRail.open);
   if (resizer) resizer.classList.toggle("hidden", !sideRail.open);
+  const toggleBtn = document.getElementById("sideRailToggleBtn");
+  if (toggleBtn) toggleBtn.classList.toggle("active", sideRail.open);
   Object.keys(SIDE_RAIL_TABS).forEach(tab => {
     const visible = isSideRailTabVisible(tab);
     const section = document.getElementById(SIDE_RAIL_TABS[tab].section);
-    const button = document.getElementById(SIDE_RAIL_TABS[tab].button);
     const tabBtn = document.getElementById("sideTab_" + tab);
     if (section) section.classList.toggle("collapsed", !visible);
-    if (button) button.classList.toggle("active", visible);
     if (tabBtn) {
       tabBtn.classList.toggle("active", sideRail.tab === tab);
       tabBtn.setAttribute("aria-selected", sideRail.tab === tab ? "true" : "false");
@@ -557,7 +560,14 @@ function closeSideRail() {
   saveUiPreferences();
 }
 
-// Toolbar buttons and shortcuts: show that tab, or close the sidebar when it is already showing
+// Toolbar button: open the sidebar on the tab used last, or close it
+function toggleSideRail() {
+  if (sideRail.open) closeSideRail();
+  else if (sideRail.tab === "dict" && typeof isDictFloating === "function" && isDictFloating()) showSideRailTab("notes");
+  else showSideRailTab(sideRail.tab);
+}
+
+// Menu commands and shortcuts: show that tab, or close the sidebar when it is already showing
 function toggleSideRailTab(tab) {
   if (isSideRailTabVisible(tab)) closeSideRail();
   else showSideRailTab(tab);
@@ -590,6 +600,7 @@ function setRubyMode(mode) {
 function resetPanelLayoutSizes() {
   panelSizes.sidebarWidth = null;
   panelSizes.sideRailWidth = null;
+  panelSizes.memoWidth = null;
   panelSizes.englishPaneWidth = null;
   panelSizes.cwBottomHeight = null;
   panelSizes.cwLeftWidth = null;
@@ -628,6 +639,8 @@ function saveUiPreferences() {
       sideRailOpen: sideRail.open,
       sideRailTab: sideRail.tab,
       dictPlacement: typeof dictState !== "undefined" ? dictState.placement : "dock",
+      memoFull: memoView.full,
+      memoDockSide: memoView.dockSide,
       panelSizes,
       cwHiddenLayersByDoc,
       cwLayerWeights,
@@ -696,10 +709,13 @@ function applySavedPreferences(rawPrefsJson) {
     // notesCollapsed: saved by versions before the tabbed sidebar
     sideRail.open = typeof p.sideRailOpen === "boolean" ? p.sideRailOpen : !p.notesCollapsed;
     if (SIDE_RAIL_TABS[p.sideRailTab]) sideRail.tab = p.sideRailTab;
+    memoView.full = p.memoFull === true;
+    if (p.memoDockSide === "left" || p.memoDockSide === "right") memoView.dockSide = p.memoDockSide;
     if (p.panelSizes && typeof p.panelSizes === "object") {
       if (typeof p.panelSizes.sidebarWidth === "number") panelSizes.sidebarWidth = Math.min(520, Math.max(180, p.panelSizes.sidebarWidth));
       const railWidth = [p.panelSizes.sideRailWidth, p.panelSizes.notesRailWidth].find(w => typeof w === "number");
       if (railWidth) panelSizes.sideRailWidth = Math.min(720, Math.max(280, railWidth));
+      if (typeof p.panelSizes.memoWidth === "number") panelSizes.memoWidth = Math.min(1100, Math.max(280, p.panelSizes.memoWidth));
       if (typeof p.panelSizes.englishPaneWidth === "number") panelSizes.englishPaneWidth = Math.min(900, Math.max(220, p.panelSizes.englishPaneWidth));
       if (typeof p.panelSizes.cwBottomHeight === "number") panelSizes.cwBottomHeight = Math.min(720, Math.max(180, p.panelSizes.cwBottomHeight));
       if (typeof p.panelSizes.cwLeftWidth === "number") panelSizes.cwLeftWidth = Math.min(900, Math.max(300, p.panelSizes.cwLeftWidth));
@@ -1059,7 +1075,7 @@ function syncUndoRedoButtons() {
   const undoBtn = document.getElementById("undoBtn");
   const redoBtn = document.getElementById("redoBtn");
   const hist = doc ? getDocHistory(doc.id) : { undo: [], redo: [] };
-  if (memoView.memoId) {
+  if (memoIsUndoTarget()) {
     // Undo works on the open memo; the editor keeps that history itself
     [[undoBtn, "Undo in this memo (⌘Z)"], [redoBtn, "Redo in this memo (⇧⌘Z)"]].forEach(([btn, title]) => {
       if (btn) { btn.disabled = !isScribe; btn.title = title; }
@@ -1152,7 +1168,7 @@ function setStageView(view) {
   const doc = getActiveDoc();
   if (!doc) return;
   if (view === "kakikudashi" && !doc.hasKakikudashi) return;
-  closeMemo();
+  uncoverText();
   stageView = view;
   syncTopbarControls();
   renderBanner();
@@ -1188,7 +1204,7 @@ function buildEnglishProductPaneHtml(doc, fnMap, hlFnMap) {
 }
 
 function toggleEnglishProductPane() {
-  closeMemo();
+  uncoverText();
   showEnglishProductPane = !showEnglishProductPane;
   const btn = document.getElementById("enProductToggleBtn");
   if (btn) btn.classList.toggle("active", showEnglishProductPane);
@@ -1471,7 +1487,7 @@ function countTreeNodeDocs(node) {
 // ---- Rows --------------------------------------------------------------------
 function renderLibraryDocItem(doc, depth, libId) {
   const d = depth || 0;
-  const active = doc.id === activeDocId && memoView.docId !== doc.id ? "is-active" : "";
+  const active = doc.id === activeDocId && !(memoCoversText() && memoView.docId === doc.id) ? "is-active" : "";
   const shortTitle = (doc.title || doc.id).split("—")[0].trim();
   const jsId = ltJs(doc.id);
   const libHits = (typeof searchState !== "undefined" && searchState.scope === "library" && searchState.query)
@@ -1502,7 +1518,7 @@ function renderLibraryDocItem(doc, depth, libId) {
         ${memoCount > 0 && !isExpanded ? `<span class="lt-meta" title="${memoCount} memo${memoCount === 1 ? "" : "s"}">${MEMO_ICON}${memoCount}</span>` : ""}
         ${witCount > 0 && !isExpanded ? `<span class="lt-meta" title="${witCount} attachment${witCount === 1 ? "" : "s"}">${LT_ICONS.clip}${witCount}</span>` : ""}
         <span class="lt-actions">
-          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); newMemoForDoc('${jsId}')" title="New memo about this text">${MEMO_ICON}</button><button type="button" class="lt-act" draggable="false" onclick="event.stopPropagation(); attachFilesToDoc('${jsId}')" title="Attach PDF or image files">${LT_ICONS.clip}</button>` : ""}
+          ${isScribe ? `<button type="button" class="lt-act" draggable="false" onclick="openLibraryTreeMenu(event, 'text-add', '${jsId}')" title="Add a memo or attachment" aria-label="Add a memo or attachment" aria-haspopup="menu">${LT_ICONS.plus}</button>` : ""}
           ${ltMoreBtnHtml(`'text', '${jsId}'`)}
         </span>
       </div>
@@ -1666,6 +1682,11 @@ function buildLibraryTreeMenuItems(kind, a, b) {
     } else {
       items.push({ label: collapsedLibraryFolders.has(libFolderKey(a, b)) ? "Expand" : "Collapse", run: () => toggleLibraryFolder(b, a) });
     }
+  } else if (kind === "text-add") {
+    if (isScribe) {
+      items.push({ label: "New Memo", run: () => newMemoForDoc(a) });
+      items.push({ label: "Attach Files…", run: () => attachFilesToDoc(a) });
+    }
   } else if (kind === "text") {
     const doc = (state.corpus || []).find(d => d.id === a);
     if (!doc) return items;
@@ -1726,8 +1747,9 @@ function openLibraryTreeMenu(ev, kind, a, b) {
     : `<button type="button" class="lt-menu-item ${it.danger ? "is-danger" : ""}" onclick="runLibraryTreeMenuItem(${i})">${escapeHtml(it.label)}</button>`
   ).join("");
   document.body.appendChild(m);
-  const x = ev && Number.isFinite(ev.clientX) && ev.clientX ? ev.clientX : 40;
-  const y = ev && Number.isFinite(ev.clientY) && ev.clientY ? ev.clientY : 80;
+  const btn = kind === "text-add" && ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null; // a dropdown under its button
+  const x = btn ? btn.left : ev && Number.isFinite(ev.clientX) && ev.clientX ? ev.clientX : 40;
+  const y = btn ? btn.bottom : ev && Number.isFinite(ev.clientY) && ev.clientY ? ev.clientY : 80;
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(6, Math.min(window.innerWidth - r.width - 6, x))}px`;
   m.style.top = `${Math.max(6, Math.min(window.innerHeight - r.height - 6, y + 2))}px`;
@@ -2288,7 +2310,8 @@ function removeLibraryFolder(folderPath, libId) {
 }
 
 function selectDoc(id) {
-  closeMemo();
+  if (id !== activeDocId) closeMemo();
+  else uncoverText();
   activeDocId = id;
   const doc = getActiveDoc();
   if (doc) {
@@ -2333,11 +2356,11 @@ function renderBanner() {
         ${sourceChip}
       </div>
       <div class="paratext-actions">
-        ${typeof buildBannerSourceActionsHtml === "function" ? buildBannerSourceActionsHtml(doc) : ""}
-        ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="newMemoForDoc()" title="Write a memo about the whole text">
-          ${MEMO_ICON.replace("<svg ", '<svg class="ui-icon" ')}
-          <span>+ Memo</span>
+        ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="openLibraryTreeMenu(event, 'text-add', '${ltJs(doc.id)}')" title="Add a memo or attachment to this text" aria-haspopup="menu">
+          ${LT_ICONS.plus.replace("<svg ", '<svg class="ui-icon" ')}
+          <span>Add</span>
         </button>` : ""}
+        ${typeof buildBannerSourceActionsHtml === "function" ? buildBannerSourceActionsHtml(doc) : ""}
         ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="openPdfNotesImportModal()" title="Use AI to import editorial notes from a PDF and map them onto this text">
           <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.25H9.6L12.5 5.15V12.75C12.5 13.3 12.05 13.75 11.5 13.75H4C3.45 13.75 3 13.3 3 12.75V3.25C3 2.7 3.45 2.25 4 2.25Z"/><path d="M9.5 2.25V5.25H12.5"/><path d="M5.5 8.5H10.5"/><path d="M5.5 11H8.5"/></svg>
           <span>Import Notes</span>
@@ -3032,7 +3055,7 @@ function jumpToActiveSearchHit(smooth = true) {
     });
     return;
   }
-  closeMemo();
+  uncoverText();
   const paper = document.getElementById("tategakiPaper");
   const overlay = document.getElementById("tategakiSearchOverlay");
   if (!paper || !overlay) return;
@@ -5285,7 +5308,7 @@ function applyFocusedNoteHighlights(shouldScroll) {
 function highlightLinkedTextForNote(kind, paraId, sentIdx, hlId, layer, num, allowSwitchView) {
   const doc = getActiveDoc();
   if (!doc) return;
-  closeMemo();
+  uncoverText();
   focusedNoteTarget = { kind, paraId, sentIdx, hlId, layer, num };
   let switched = false;
   if (allowSwitchView && kind === "highlight") {
@@ -5333,7 +5356,7 @@ function jumpToFootnoteSentence(paraId, sentIdx) {
 function jumpToFootnoteHighlight(paraId, hlId, layer) {
   const doc = getActiveDoc();
   if (!doc) return;
-  closeMemo();
+  uncoverText();
   const fns = buildDocumentFootnotes(doc);
   const hit = fns.find(f => f.kind === "highlight" && f.hlId === hlId);
   focusedNoteTarget = { kind: "highlight", paraId, sentIdx: hit ? hit.sentIdx : 0, hlId, layer, num: hit ? hit.num : null };
@@ -7525,6 +7548,21 @@ function initStaticPanelResizers() {
         applyPanelSizes();
       },
       onReset: () => { panelSizes.sideRailWidth = null; }
+    });
+  }
+
+  const memoHandle = document.getElementById("memoResizer");
+  const memoPane = document.getElementById("memoStage");
+  if (memoHandle && memoPane) {
+    attachDragResizer(memoHandle, {
+      cursor: "col-resize",
+      getStart: () => memoPane.getBoundingClientRect().width,
+      onDrag: (startW, dx) => {
+        const next = startW + (memoView.dockSide === "left" ? dx : -dx);
+        panelSizes.memoWidth = Math.round(Math.min(window.innerWidth * 0.6, Math.max(280, next)));
+        keepReadingPlace(applyPanelSizes);
+      },
+      onReset: () => { panelSizes.memoWidth = null; }
     });
   }
 

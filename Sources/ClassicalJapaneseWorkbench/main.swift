@@ -81,6 +81,7 @@ if args.contains("--self-test") {
         }
         var document = {
             documentElement: { style: { setProperty: function(){} } },
+            body: stubElement(),
             activeElement: null,
             addEventListener: function() {},
             querySelector: function() { return null; },
