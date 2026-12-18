@@ -506,11 +506,7 @@ function renderQuickDictPopover(overrideMsg) {
     return;
   }
 
-  tabsEl.innerHTML = dictState.popResults.map(r => {
-    const active = r.dictId === dictState.popActiveDictId ? "active" : "";
-    const cnt = r.entries.length > 1 ? ` <span class="dict-pill-cnt">${r.entries.length}</span>` : "";
-    return `<button type="button" class="dict-tab-pill ${active}" onclick="selectQuickDictTab('${escapeHtml(r.dictId)}')">${escapeHtml(r.dictName)}${cnt}</button>`;
-  }).join("");
+  renderDictResultTabs("quick");
 
   const activeGroup = dictState.popResults.find(r => r.dictId === dictState.popActiveDictId) || dictState.popResults[0];
   renderDictEntryPanes(bodyEl, activeGroup.entries, false, activeGroup.dictId, activeGroup.matchedQuery || "");
@@ -840,6 +836,125 @@ async function dictMoveAction(id, direction) {
   }
 }
 
+// Puts one dictionary before/after another in the priority order (drag and drop)
+async function dictReorderAction(dragId, targetId, placeAfter) {
+  if (!dragId || !targetId || dragId === targetId || !nativeBridge.isAvailable) return;
+  const before = dictState.dictionaries;
+  const dragged = before.find(d => d.id === dragId);
+  const next = before.filter(d => d.id !== dragId);
+  const at = next.findIndex(d => d.id === targetId);
+  if (!dragged || at < 0) return;
+  next.splice(placeAfter ? at + 1 : at, 0, dragged);
+  if (next.every((d, i) => d.id === before[i].id)) return;
+
+  dictState.dictionaries = next;
+  applyDictOrderToViews();
+  try {
+    const res = await nativeBridge.invoke("dictReorder", { ids: next.map(d => d.id) });
+    if (res && Array.isArray(res.dictionaries)) dictState.dictionaries = res.dictionaries;
+  } catch (err) {
+    console.warn("Dictionary reorder failed:", err);
+    dictState.dictionaries = before;
+  }
+  applyDictOrderToViews();
+}
+
+// Shows results already on screen in the current dictionary order
+function applyDictOrderToViews() {
+  const rank = new Map(dictState.dictionaries.map((d, i) => [d.id, i]));
+  const byRank = (a, b) => (rank.has(a.dictId) ? rank.get(a.dictId) : 999) - (rank.has(b.dictId) ? rank.get(b.dictId) : 999);
+  dictState.popResults.sort(byRank);
+  dictState.panelResults.sort(byRank);
+  if (dictState.panelOpen) {
+    if (dictState.panelView === "manage") renderDictionaryPanel();
+    else renderDictResultTabs("panel");
+  }
+  if (dictState.popOpen) renderDictResultTabs("quick");
+}
+
+// The row of dictionary names above an entry; drag a name to change its priority
+function renderDictResultTabs(kind) {
+  const isPanel = kind === "panel";
+  const tabsEl = document.getElementById(isPanel ? "dictPanelResultTabs" : "dictQuickTabs");
+  if (!tabsEl) return;
+  const results = isPanel ? dictState.panelResults : dictState.popResults;
+  const activeId = isPanel ? dictState.panelActiveDictId : dictState.popActiveDictId;
+  const selectFn = isPanel ? "selectPanelDictTab" : "selectQuickDictTab";
+  tabsEl.innerHTML = results.map(r => {
+    const active = r.dictId === activeId ? "active" : "";
+    const cnt = r.entries.length > 1 ? ` <span class="dict-pill-cnt">${r.entries.length}</span>` : "";
+    return `<button type="button" class="dict-tab-pill ${active}" data-dict-sort-id="${escapeHtml(r.dictId)}" title="${escapeHtml(r.dictName)} (drag to change the order)" onclick="${selectFn}('${escapeHtml(r.dictId)}')">${escapeHtml(r.dictName)}${cnt}</button>`;
+  }).join("");
+}
+
+// Drag to reorder: rows in Manage (by the ⠿ handle) and the dictionary names above an entry
+(function initDictDragSort() {
+  let drag = null;
+
+  const clearMarks = () => document.querySelectorAll(".dict-drop-before, .dict-drop-after")
+    .forEach(el => el.classList.remove("dict-drop-before", "dict-drop-after"));
+
+  const end = (commit) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    clearMarks();
+    d.el.classList.remove("is-dict-dragging");
+    if (!d.started) return;
+    document.body.classList.remove("is-resizing-panel", "is-dict-sorting");
+    // The browser sends a click after the drop; it must not also select the name
+    const swallow = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+    if (commit && d.targetId) dictReorderAction(d.id, d.targetId, d.after);
+  };
+
+  document.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || !ev.target.closest) return;
+    const el = ev.target.closest("[data-dict-sort-id]");
+    if (!el) return;
+    const isRow = el.classList.contains("dict-mgr-row");
+    if (isRow && !ev.target.closest(".dict-drag-handle")) return;
+    if (isRow) ev.preventDefault();
+    drag = { el, isRow, id: el.dataset.dictSortId, x: ev.clientX, y: ev.clientY, started: false, targetId: "", after: false };
+  });
+
+  window.addEventListener("mousemove", (ev) => {
+    if (!drag) return;
+    if (!drag.started) {
+      if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 5) return;
+      drag.started = true;
+      drag.el.classList.add("is-dict-dragging");
+      document.body.classList.add("is-resizing-panel", "is-dict-sorting");
+    }
+    ev.preventDefault();
+    const list = drag.el.parentElement;
+    if (!list) { end(false); return; }
+    // Long lists scroll when the pointer nears their edge
+    const scroller = drag.isRow ? list.closest(".dict-mgr-wrap") : list;
+    if (scroller) {
+      const sr = scroller.getBoundingClientRect();
+      if (ev.clientY < sr.top + 28) scroller.scrollTop -= 12;
+      else if (ev.clientY > sr.bottom - 28) scroller.scrollTop += 12;
+    }
+    clearMarks();
+    drag.targetId = "";
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    const over = hit && hit.closest && hit.closest("[data-dict-sort-id]");
+    if (!over || over === drag.el || over.parentElement !== list) return;
+    const r = over.getBoundingClientRect();
+    drag.after = drag.isRow ? ev.clientY > r.top + r.height / 2 : ev.clientX > r.left + r.width / 2;
+    drag.targetId = over.dataset.dictSortId;
+    over.classList.add(drag.after ? "dict-drop-after" : "dict-drop-before");
+  });
+
+  window.addEventListener("mouseup", () => end(true));
+  window.addEventListener("blur", () => end(false));
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && drag && drag.started) { ev.stopImmediatePropagation(); end(false); }
+  }, true);
+})();
+
 async function dictReloadAction() {
   await ensureDictListLoaded(true);
   renderDictionaryPanel();
@@ -870,7 +985,8 @@ function renderDictionaryPanel(loadingMsg) {
 
     const dictRows = dictState.dictionaries.length
       ? dictState.dictionaries.map((d, idx) => `
-          <div class="dict-mgr-row ${d.enabled ? "" : "is-disabled"}">
+          <div class="dict-mgr-row ${d.enabled ? "" : "is-disabled"}" data-dict-sort-id="${escapeHtml(d.id)}">
+            <span class="dict-drag-handle" title="Drag to reorder" aria-hidden="true">⠿</span>
             <label class="dict-mgr-check">
               <input type="checkbox" ${d.enabled ? "checked" : ""} onchange="dictToggleEnabledAction('${escapeHtml(d.id)}', this.checked)">
               ${d.iconUrl ? `<img class="dict-mgr-icon" src="${escapeHtml(d.iconUrl)}" alt="">` : `<span class="dict-mgr-icon-fallback">辞</span>`}
@@ -894,7 +1010,7 @@ function renderDictionaryPanel(loadingMsg) {
         </div>
         <div class="dict-mgr-section-label">Linked Folders</div>
         <div class="dict-folder-list">${folderRows}</div>
-        <div class="dict-mgr-section-label">Loaded Dictionaries (Top = Highest Priority)</div>
+        <div class="dict-mgr-section-label">Loaded Dictionaries (drag to reorder; top = highest priority)</div>
         <div class="dict-mgr-list">${dictRows}</div>
       </div>
     `;
@@ -942,11 +1058,7 @@ function renderDictionaryPanel(loadingMsg) {
     return;
   }
 
-  tabsEl.innerHTML = dictState.panelResults.map(r => {
-    const active = r.dictId === dictState.panelActiveDictId ? "active" : "";
-    const cnt = r.entries.length > 1 ? ` <span class="dict-pill-cnt">${r.entries.length}</span>` : "";
-    return `<button type="button" class="dict-tab-pill ${active}" onclick="selectPanelDictTab('${escapeHtml(r.dictId)}')">${escapeHtml(r.dictName)}${cnt}</button>`;
-  }).join("");
+  renderDictResultTabs("panel");
 
   const activeGroup = dictState.panelResults.find(r => r.dictId === dictState.panelActiveDictId) || dictState.panelResults[0];
   renderDictEntryPanes(entriesEl, activeGroup.entries, true, activeGroup.dictId, activeGroup.matchedQuery || "");

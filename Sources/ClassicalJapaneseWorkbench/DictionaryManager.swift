@@ -236,21 +236,32 @@ final class DictionaryManager {
 
     func moveDictionary(id: String, direction: Int) {
         lock.lock()
-        var currentOrder = dictionaries.map { $0.id }
-        guard let idx = currentOrder.firstIndex(of: id) else {
-            lock.unlock()
-            return
-        }
+        defer { lock.unlock() }
+        var order = dictionaries.map { $0.id }
+        guard let idx = order.firstIndex(of: id) else { return }
         let target = idx + direction
-        guard target >= 0 && target < currentOrder.count else {
-            lock.unlock()
-            return
-        }
-        currentOrder.swapAt(idx, target)
-        config.orderIds = currentOrder
+        guard target >= 0 && target < order.count else { return }
+        order.swapAt(idx, target)
+        applyOrderLocked(order)
+    }
+
+    /// Saves a whole new priority order (drag and drop). Dictionaries missing from `ids` keep their relative order at the end.
+    func reorderDictionaries(ids: [String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        let loaded = dictionaries.map { $0.id }
+        var seen = Set<String>()
+        var order = ids.filter { loaded.contains($0) && seen.insert($0).inserted }
+        order += loaded.filter { !seen.contains($0) }
+        applyOrderLocked(order)
+    }
+
+    /// `order` must hold every loaded id once. Re-sorts in memory, so the dictionary files aren't read again.
+    private func applyOrderLocked(_ order: [String]) {
+        dictionaries = order.compactMap { dictById[$0] }
+        // Remember the place of dictionaries whose folder is missing right now (e.g. on an unplugged disk)
+        config.orderIds = order + config.orderIds.filter { !order.contains($0) }
         saveConfigLocked()
-        lock.unlock()
-        reloadAllDictionaries()
     }
 
     func getDictionaryListPayload() -> [String: Any] {

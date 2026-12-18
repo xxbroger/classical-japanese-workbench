@@ -497,6 +497,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                 DispatchQueue.main.async { replyHandler(payload, nil) }
             }
 
+        case "dictReorder":
+            let ids = (body["ids"] as? [String]) ?? []
+            dictQueue.async {
+                DictionaryManager.shared.reorderDictionaries(ids: ids)
+                let payload = DictionaryManager.shared.getDictionaryListPayload()
+                DispatchQueue.main.async { replyHandler(payload, nil) }
+            }
+
         case "dictReload":
             dictQueue.async {
                 DictionaryManager.shared.reloadAllDictionaries()
