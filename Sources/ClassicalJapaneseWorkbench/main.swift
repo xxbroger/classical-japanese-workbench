@@ -111,6 +111,7 @@ if args.contains("--self-test") {
         let aiAgentJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-agent.js"), encoding: .utf8)
         let sourcesJs = try String(contentsOf: webUIDir.appendingPathComponent("sources.js"), encoding: .utf8)
         let memosJs = try String(contentsOf: webUIDir.appendingPathComponent("memos.js"), encoding: .utf8)
+        let aiImportJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-import.js"), encoding: .utf8)
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
 
         ctx.evaluateScript(seedJs)
@@ -119,6 +120,7 @@ if args.contains("--self-test") {
         ctx.evaluateScript(aiAgentJs)
         ctx.evaluateScript(sourcesJs)
         ctx.evaluateScript(memosJs)
+        ctx.evaluateScript(aiImportJs)
         ctx.evaluateScript(appJs)
 
         if let err = jsException {

@@ -632,6 +632,7 @@ function saveUiPreferences() {
       jpWritingDirection,
       autoAllowAiEdits: Boolean(typeof aiState !== "undefined" && aiState.autoAllowEdits),
       pdfCustomPrompt: (typeof aiState !== "undefined" && aiState.pdfOpts) ? (aiState.pdfOpts.customPrompt || "") : "",
+      aiImportOpts: aiImport.opts,
       pdfMapNotes: Boolean(typeof aiState !== "undefined" && aiState.pdfOpts && aiState.pdfOpts.mapNotes),
       showEnglishProductPane,
       windowMode,
@@ -692,6 +693,11 @@ function applySavedPreferences(rawPrefsJson) {
     if (typeof aiState !== "undefined" && aiState.pdfOpts) {
       if (typeof p.pdfCustomPrompt === "string") aiState.pdfOpts.customPrompt = p.pdfCustomPrompt;
       if (typeof p.pdfMapNotes === "boolean") aiState.pdfOpts.mapNotes = p.pdfMapNotes;
+    }
+    if (p.aiImportOpts && typeof p.aiImportOpts === "object") {
+      Object.keys(aiImport.opts).forEach(k => {
+        if (typeof p.aiImportOpts[k] === typeof aiImport.opts[k]) aiImport.opts[k] = p.aiImportOpts[k];
+      });
     }
     if (typeof p.showEnglishProductPane === "boolean") {
       showEnglishProductPane = p.showEnglishProductPane;
@@ -908,15 +914,35 @@ function formatWarichuSubcol(text) {
   return out;
 }
 
+// Highlights inside a 割注 (see renderJapaneseRichWithHighlights): start, end, and end of column
+const WARICHU_HL_OPEN = 0xE200;
+const WARICHU_HL_CLOSE = 0xE400;
+const WARICHU_HL_PAUSE = 0xE600;
+
+// A highlight that runs from the right column into the left one is closed and opened again
+function carryHighlightsAcrossColumns(right, left) {
+  const open = [];
+  for (const ch of right) {
+    const code = ch.charCodeAt(0);
+    if (code >= WARICHU_HL_OPEN && code < WARICHU_HL_CLOSE) open.push(code - WARICHU_HL_OPEN);
+    else if (code >= WARICHU_HL_CLOSE && code < WARICHU_HL_PAUSE) open.pop();
+  }
+  if (!open.length || !left) return [right, left];
+  return [
+    right + open.slice().reverse().map(i => String.fromCharCode(WARICHU_HL_PAUSE + i)).join(""),
+    open.map(i => String.fromCharCode(WARICHU_HL_OPEN + i)).join("") + left
+  ];
+}
+
 function splitWarichuBalanced(inner) {
   const s = String(inner || "").trim();
   const pipeIdx = s.search(/[|｜]/);
   if (pipeIdx >= 0) {
     return [s.slice(0, pipeIdx).trim(), s.slice(pipeIdx + 1).trim()];
   }
-  // Tokenize so boxed sigla like ［考］ or [考] count as 1 balanced visual unit
+  // Boxed sigla like ［考］ or [考] count as one character, and kunten, readings and highlights as none
   const tokens = [];
-  const re = /［[^］]{1,2}］|\[[^\]]{1,2}\]|./gu;
+  const re = /[\uE200-\uE3FF]*(?:［[^］]{1,2}］|\[[^\]]{1,2}\]|.)(?:（[ぁ-んァ-ヶー・]+）|\([ぁ-んァ-ヶー・]+\)|\^(?:[一二三四上中下甲乙丙丁天地人]レ?|レ)|[\u3190-\u319f]|_[ァ-ヶーぁ-ん]+|[\uE400-\uE7FF])*/gu;
   let m;
   while ((m = re.exec(s)) !== null) tokens.push(m[0]);
   if (tokens.length <= 1) return [s, ""];
@@ -925,7 +951,7 @@ function splitWarichuBalanced(inner) {
 }
 
 function renderWarichuBlock(inner) {
-  const [rightCol, leftCol] = splitWarichuBalanced(inner);
+  const [rightCol, leftCol] = carryHighlightsAcrossColumns(...splitWarichuBalanced(inner));
   const rHtml = formatWarichuSubcol(rightCol);
   const lHtml = leftCol ? formatWarichuSubcol(leftCol) : "";
   return `<span class="warichu"><span class="warichu-col">${rHtml}</span>${lHtml ? `<span class="warichu-col">${lHtml}</span>` : ""}</span>`;
@@ -2377,7 +2403,7 @@ function renderBanner() {
             ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openEditDocInfoModal();"><span>Edit Title &amp; Info…</span><span class="dropdown-shortcut">⌘I</span></button>` : ""}
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openManageSourcesModal();"><span>Attach / Manage Attachments…</span><span class="dropdown-shortcut">⌥⌘O</span></button>
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); revealDocSourcesInFinder();"><span>Show Attachments in Finder</span></button>
-            ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openPdfExtractModal();"><span>Extract Text from PDF / OCR…</span><span class="dropdown-shortcut">⇧⌘P</span></button>` : ""}
+            ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openPdfExtractModal();"><span>Extract Text from PDF / OCR…</span><span class="dropdown-shortcut">⇧⌘P</span></button><button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openAiImportModal();"><span>Extract and Import Primary Texts…</span></button>` : ""}
             ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); toggleDocKakikudashiLayer();"><span>${doc.hasKakikudashi ? "Hide 書き下し Layer" : "Enable 書き下し Layer"}</span><span class="dropdown-shortcut">⇧⌘K</span></button>` : ""}
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); toggleWitnessDrawer();"><span>Source &amp; Witness Notes</span></button>
             ${isScribe ? `<div class="topbar-dropdown-sep"></div><button type="button" class="topbar-dropdown-item is-danger" onclick="closeDocActionsMenu(); resetDemoData();"><span>Restore Starter Library…</span></button>` : ""}
@@ -2432,53 +2458,121 @@ function syncHighlightSnapshots(para) {
   para.highlights = para.highlights.filter(h => h.end > h.start);
 }
 
+// 割注 blocks ((…)) in a raw string
+function findWarichuRanges(raw) {
+  const out = [];
+  const re = /\(\([\s\S]+?\)\)|（（[\s\S]+?））/g;
+  let m;
+  while ((m = re.exec(raw || "")) !== null) out.push({ s: m.index, e: m.index + m[0].length });
+  return out;
+}
+
+// Highlights can share a word, sit inside one another or overlap. This arranges them (and any 割注 that
+// has highlights inside it) as a tree, so every character is drawn once and every note number shows.
+function nestHighlightSpans(items) {
+  const sorted = items.slice().sort((x, y) => x.s - y.s || y.e - x.e || (x.w ? 1 : 0) - (y.w ? 1 : 0));
+  const build = (list) => {
+    const nodes = [];
+    list.forEach(it => {
+      const last = nodes[nodes.length - 1];
+      if (last && it.s >= last.s && it.e <= last.e) {
+        if (!it.w && !last.w && it.s === last.s && it.e === last.e) last.hls.push(it.h);
+        else last.inside.push(it);
+        return;
+      }
+      const s = last ? Math.max(it.s, last.e) : it.s;
+      if (it.e > s) nodes.push({ s, e: it.e, w: it.w, hls: it.w ? [] : [it.h], inside: [] });
+    });
+    nodes.forEach(n => { n.kids = build(n.inside); });
+    return nodes;
+  };
+  return build(sorted);
+}
+
+function highlightTagsHtml(h, paraId, hlFnMap) {
+  const fnNum = hlFnMap && hlFnMap[h.id];
+  return {
+    open: `<mark class="hl-mark hl-${h.color || 'amber'}" data-hl-id="${h.id}" onclick="onHighlightClick(event, '${paraId}', '${h.id}')">`,
+    badges: (fnNum ? `<span class="fn-badge hl-fn-${h.color || 'amber'}" onclick="focusFootnote(event, ${fnNum})">${fnNum}</span>` : "")
+      + (h.comment ? `<span class="comment-badge" onclick="focusComment(event, '${h.id}')">💬</span>` : "")
+  };
+}
+
+function wrapHighlightHtml(inner, hls, paraId, hlFnMap) {
+  const tags = hls.map(h => highlightTagsHtml(h, paraId, hlFnMap));
+  return tags.map(t => t.open).join("") + inner + "</mark>".repeat(tags.length) + tags.map(t => t.badges).join("");
+}
+
 function renderJapaneseRichWithHighlights(raw, regPrefix, paraId, layer, rawOffset, highlights, hlFnMap) {
   if (!raw) return "";
-  const relevant = (highlights || [])
-    .filter(h => h.layer === layer && h.end > rawOffset && h.start < rawOffset + raw.length)
-    .sort((a, b) => a.start - b.start);
-  if (!relevant.length) return renderJapaneseRich(raw, regPrefix);
-
-  let out = "";
-  let pos = 0;
-  relevant.forEach((h, hi) => {
-    const s = Math.max(0, h.start - rawOffset);
-    const e = Math.min(raw.length, h.end - rawOffset);
-    if (e <= pos || e <= s) return;
-    if (s > pos) out += renderJapaneseRich(raw.slice(pos, s), `${regPrefix}_pre_${hi}`);
-    const sliceHtml = renderJapaneseRich(raw.slice(s, e), `${regPrefix}_hl_${hi}`);
-    const fnNum = hlFnMap && hlFnMap[h.id];
-    const badgeHtml = fnNum ? `<span class="fn-badge hl-fn-${h.color || 'amber'}" onclick="focusFootnote(event, ${fnNum})">${fnNum}</span>` : "";
-    const cmHtml = h.comment ? `<span class="comment-badge" onclick="focusComment(event, '${h.id}')">💬</span>` : "";
-    out += `<mark class="hl-mark hl-${h.color || 'amber'}" data-hl-id="${h.id}" onclick="onHighlightClick(event, '${paraId}', '${h.id}')">${sliceHtml}</mark>${badgeHtml}${cmHtml}`;
-    pos = e;
+  const warichu = findWarichuRanges(raw);
+  const usedWarichu = new Set();
+  const items = [];
+  (highlights || []).forEach(h => {
+    if (h.layer !== layer || h.end <= rawOffset || h.start >= rawOffset + raw.length) return;
+    let s = Math.max(0, h.start - rawOffset);
+    let e = Math.min(raw.length, h.end - rawOffset);
+    warichu.forEach(w => {
+      if (e <= w.s || s >= w.e || (s <= w.s && e >= w.e)) return;
+      if (s >= w.s + 2 && e <= w.e - 2) usedWarichu.add(w);
+      else { s = Math.min(s, w.s); e = Math.max(e, w.e); } // half in, half out: take in the whole 割注
+    });
+    if (e > s) items.push({ s, e, h });
   });
-  if (pos < raw.length) out += renderJapaneseRich(raw.slice(pos), `${regPrefix}_tail`);
-  return out;
+  if (!items.length) return renderJapaneseRich(raw, regPrefix);
+  usedWarichu.forEach(w => items.push({ s: w.s, e: w.e, w: true }));
+
+  let part = 0;
+  const draw = (nodes, from, to) => {
+    let out = "";
+    let pos = from;
+    nodes.forEach(n => {
+      if (n.s > pos) out += renderJapaneseRich(raw.slice(pos, n.s), `${regPrefix}_p${part++}`);
+      out += n.w ? drawWarichu(n) : wrapHighlightHtml(draw(n.kids, n.s, n.e), n.hls, paraId, hlFnMap);
+      pos = n.e;
+    });
+    if (pos < to) out += renderJapaneseRich(raw.slice(pos, to), `${regPrefix}_p${part++}`);
+    return out;
+  };
+  // Inside a 割注 the highlights go in as single characters and become tags once its columns are laid out
+  const drawWarichu = (node) => {
+    const groups = [];
+    const mark = (nodes, from, to) => {
+      let out = "";
+      let pos = from;
+      nodes.forEach(n => {
+        const i = groups.push(n.hls) - 1;
+        out += raw.slice(pos, n.s) + String.fromCharCode(WARICHU_HL_OPEN + i) + mark(n.kids, n.s, n.e) + String.fromCharCode(WARICHU_HL_CLOSE + i);
+        pos = n.e;
+      });
+      return out + raw.slice(pos, to);
+    };
+    return renderJapaneseRich(mark(node.kids, node.s, node.e), `${regPrefix}_p${part++}`).replace(/[\uE200-\uE7FF]/g, ch => {
+      const code = ch.charCodeAt(0);
+      const hls = groups[(code - WARICHU_HL_OPEN) % 0x200];
+      const tags = hls.map(h => highlightTagsHtml(h, paraId, hlFnMap));
+      if (code < WARICHU_HL_CLOSE) return tags.map(t => t.open).join("");
+      return "</mark>".repeat(hls.length) + (code < WARICHU_HL_PAUSE ? tags.map(t => t.badges).join("") : "");
+    });
+  };
+  return draw(nestHighlightSpans(items), 0, raw.length);
 }
 
 function renderEnglishSliceWithHighlights(slice, sliceStart, paraId, highlights, hlFnMap) {
   if (!slice) return "";
-  const relevant = (highlights || [])
+  const items = (highlights || [])
     .filter(h => h.layer === "english" && h.end > sliceStart && h.start < sliceStart + slice.length)
-    .sort((a, b) => a.start - b.start);
-  if (!relevant.length) return escapeHtml(slice);
-
-  let out = "";
-  let pos = 0;
-  relevant.forEach(h => {
-    const s = Math.max(0, h.start - sliceStart);
-    const e = Math.min(slice.length, h.end - sliceStart);
-    if (e <= pos || e <= s) return;
-    if (s > pos) out += escapeHtml(slice.slice(pos, s));
-    const fnNum = hlFnMap && hlFnMap[h.id];
-    const badgeHtml = fnNum ? `<span class="fn-badge hl-fn-${h.color || 'amber'}" onclick="focusFootnote(event, ${fnNum})">${fnNum}</span>` : "";
-    const cmHtml = h.comment ? `<span class="comment-badge" onclick="focusComment(event, '${h.id}')">💬</span>` : "";
-    out += `<mark class="hl-mark hl-${h.color || 'amber'}" data-hl-id="${h.id}" onclick="onHighlightClick(event, '${paraId}', '${h.id}')">${escapeHtml(slice.slice(s, e))}</mark>${badgeHtml}${cmHtml}`;
-    pos = e;
-  });
-  if (pos < slice.length) out += escapeHtml(slice.slice(pos));
-  return out;
+    .map(h => ({ s: Math.max(0, h.start - sliceStart), e: Math.min(slice.length, h.end - sliceStart), h }));
+  const draw = (nodes, from, to) => {
+    let out = "";
+    let pos = from;
+    nodes.forEach(n => {
+      out += escapeHtml(slice.slice(pos, n.s)) + wrapHighlightHtml(draw(n.kids, n.s, n.e), n.hls, paraId, hlFnMap);
+      pos = n.e;
+    });
+    return out + escapeHtml(slice.slice(pos, to));
+  };
+  return draw(nestHighlightSpans(items), 0, slice.length);
 }
 
 function renderPrimaryStage() {
@@ -5392,7 +5486,9 @@ function extractCleanSelectionText(range) {
   return frag.textContent || "";
 }
 
-function findRawSpanForSurface(fullRaw, surface, hintStart, hintEnd, isEnglish) {
+// Finds text as it reads on the page (no readings or kunten) in the raw string. 割注 are passed over first;
+// if that finds nothing, they are read as part of the text. inWarichu: go straight to the second way.
+function findRawSpanForSurface(fullRaw, surface, hintStart, hintEnd, isEnglish, inWarichu) {
   const target = isEnglish ? surface : stripKuntenMarks(surface).replace(/[\s　]+/g, "");
   if (!target) return null;
   const hs = Math.max(0, typeof hintStart === "number" ? hintStart : 0);
@@ -5406,12 +5502,20 @@ function findRawSpanForSurface(fullRaw, surface, hintStart, hintEnd, isEnglish) 
     return null;
   }
 
-  const mapSlice = (baseOffset, slice) => {
+  const mapSlice = (baseOffset, slice, readWarichu) => {
+    const blocks = findWarichuRanges(fullRaw);
     const chars = [];
     const rawPos = [];
     let i = 0;
     while (i < slice.length) {
       const ch = slice[i];
+      const block = blocks.find(w => baseOffset + i >= w.s && baseOffset + i < w.e);
+      if (block) {
+        const at = baseOffset + i;
+        if (!readWarichu && at === block.s) { i = block.e - baseOffset; continue; }
+        if (at < block.s + 2 || at >= block.e - 2) { i++; continue; }
+        if (ch === "|" || ch === "｜") { i++; continue; }
+      }
       if ((ch === "｜" || ch === "|") && /^[^｜|（）()<>《》\n]+(?:（[ぁ-んァ-ヶー・]+）|\([ぁ-んァ-ヶー・]+\))/.test(slice.slice(i + 1))) {
         i++; continue;
       }
@@ -5487,7 +5591,8 @@ function findRawSpanForSurface(fullRaw, surface, hintStart, hintEnd, isEnglish) 
     return { start: rStart, end: Math.min(fullRaw.length, rEnd) };
   };
 
-  return mapSlice(hs, fullRaw.slice(hs, he)) || mapSlice(0, fullRaw);
+  if (inWarichu) return mapSlice(hs, fullRaw.slice(hs, he), true);
+  return mapSlice(hs, fullRaw.slice(hs, he)) || mapSlice(hs, fullRaw.slice(hs, he), true) || mapSlice(0, fullRaw) || mapSlice(0, fullRaw, true);
 }
 
 function showHlToolbar(rect) {
@@ -6148,6 +6253,7 @@ document.addEventListener("keydown", (e) => {
     else if (settingsModal && settingsModal.classList.contains("open")) closeSettingsModal();
     else if (docxModal && docxModal.classList.contains("open")) closeDocxExportModal();
     else if (pdfNotesModal && pdfNotesModal.classList.contains("open")) closePdfNotesImportModal();
+    else if (document.getElementById("aiImportModal").classList.contains("open")) closeAiImportModal();
     else if (pdfModal && pdfModal.classList.contains("open")) closePdfExtractModal();
     else if (document.getElementById("noteHoverPopup") && document.getElementById("noteHoverPopup").classList.contains("open")) hideNoteHoverPopup();
     else if (document.getElementById("popover").classList.contains("open")) closePopover();
@@ -7102,7 +7208,10 @@ function openNewDocModal(prefillFolder, prefillLibId) {
       <textarea id="nd_text" style="min-height:150px;" oninput="newDocDrafts[newDocActiveTab]=this.value" placeholder="Paste text here..."></textarea>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <button type="button" class="btn" onclick="importMarkdownFromNewDocModal()" title="Create a new text directly from a Markdown (.md) file">Import .md File…</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" onclick="importMarkdownFromNewDocModal()" title="Create a new text directly from a Markdown (.md) file">Import .md File…</button>
+        <button type="button" class="btn" onclick="importWithOwnAiFromNewDocModal()" title="Let Claude, ChatGPT, Gemini or another AI extract a PDF for you. No API key needed">Extract and Import Primary Texts…</button>
+      </div>
       <div style="display:flex;gap:8px;">
         <button class="btn" onclick="closeNewDocModal()">Cancel</button>
         <button class="btn active" onclick="createNewDocFromModal()">Create Text</button>
@@ -7160,6 +7269,14 @@ async function importMarkdownFromNewDocModal() {
   if (typeof triggerImportMarkdown === "function") {
     await triggerImportMarkdown(chosenFolder);
   }
+}
+
+function importWithOwnAiFromNewDocModal() {
+  const libEl = document.getElementById("nd_lib");
+  if (libEl && getLibraryById(libEl.value)) libraryContextId = libEl.value;
+  const folder = normalizeFolderPath(document.getElementById("nd_folder").value || "");
+  closeNewDocModal();
+  openAiImportModal(folder);
 }
 
 function createNewDocFromModal() {

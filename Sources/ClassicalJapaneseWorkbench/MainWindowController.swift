@@ -169,6 +169,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         let sourcesJsURL = webUIDir.appendingPathComponent("sources.js")
         let sourcesJs = (try? String(contentsOf: sourcesJsURL, encoding: .utf8)) ?? ""
         let memosJs = try String(contentsOf: webUIDir.appendingPathComponent("memos.js"), encoding: .utf8)
+        let aiImportJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-import.js"), encoding: .utf8)
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
 
         html = html.replacingOccurrences(
@@ -202,6 +203,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         html = html.replacingOccurrences(
             of: "<script src=\"./memos.js\"></script>",
             with: "<script>\n\(memosJs)\n</script>"
+        )
+        html = html.replacingOccurrences(
+            of: "<script src=\"./ai-import.js\"></script>",
+            with: "<script>\n\(aiImportJs)\n</script>"
         )
         html = html.replacingOccurrences(
             of: "<script src=\"./app.js\"></script>",
@@ -1404,6 +1409,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
 
     @objc func menuImportPDF(_ sender: Any?) {
         runJS("if (window.openPdfExtractModal) window.openPdfExtractModal();")
+    }
+
+    @objc func menuImportWithOwnAI(_ sender: Any?) {
+        runJS("if (window.openAiImportModal) window.openAiImportModal();")
     }
 
     @objc func menuToggleSourceViewer(_ sender: Any?) {

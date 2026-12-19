@@ -52,6 +52,7 @@ Classical Japanese Workbench Local/
 │       ├── ai-agent.js                 # Multi-provider AI Scholar, PDF extraction UI, tool execution & run-checkpoint undo
 │       ├── dictionary.js               # Offline MDict dictionary: sidebar tab / floating window, Manage list, drag to reorder
 │       ├── memos.js                    # Memo pages kept with each text: editor, sanitizer, sidebar rows, Word/Markdown output
+│       ├── ai-import.js                # Extract and Import Primary Texts: instructions to copy, reply parser, checks, preview
 │       ├── export.js                   # Word (.docx), Markdown (.md), and JSON backup export/import
 │       └── seed-corpus.js              # Starter classical Japanese texts
 └── Sources/ClassicalJapaneseWorkbench/
@@ -99,6 +100,7 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 - **Export & Backup**: `.docx` (Word with footnotes), `.md` (shared Markdown), and `.json` full library backup/merge.
 
 - **Right sidebar (`#sideRail`, `app.js`)**: one panel with the tabs **Dictionary | AI | Notes**, one shared width (`panelSizes.sideRailWidth`), prefs `sideRailOpen` / `sideRailTab`. One top-bar button (`toggleSideRail`) opens and closes it. Use `showSideRailTab` / `toggleSideRailTab` / `closeSideRail`; `onDictRailVisibility` and `onAiRailVisibility` are told when their tab shows or hides.
+- **Extract and Import Primary Texts (`ai-import.js`)**: for users without an API key. `buildAiImportPrompt` writes the instructions from the ticked options; `parseAiImportMarkdown` reads the reply, tidies common variations, pins notes and lists problems; nothing is saved until `applyAiImport`. The format: `[P1]` paragraph tags shared by all layers, printed titles and headings as their own paragraphs (`# ` only names the text), `[^1]` note markers, `[^1]: 「word」 text` entries under `## Notes`, `[?]` for doubt, `== END ==` as the last line. The instructions' main rule is position: nothing printed in the notes area goes into the text, whatever it is. Change the instructions and the parser together: the example inside the instructions must import with no problems for every combination of options.
 - **Memo pages (`memos.js`)**: `doc.memos = [{id, title, html, createdAt, updatedAt}]`, listed under the text in the library. `#memoStage` sits beside the text (`memoView.dockSide`, width `panelSizes.memoWidth`) or, with `memoView.full`, over the reading area; `placeMemoStage` moves it. Call `uncoverText()` before showing something in the text: it closes a full-page memo and leaves one beside the text open.
   - `sanitizeMemoHtml` limits stored HTML to a short list of tags; anything loaded, pasted or imported goes through it.
   - Memos have their own typing undo (used while the last click was in the memo, see `memoIsUndoTarget`) and are not part of the text's undo history. Any code that replaces a whole doc object must call `carryMemosOver(oldDoc, newDoc)`, or memos are lost.

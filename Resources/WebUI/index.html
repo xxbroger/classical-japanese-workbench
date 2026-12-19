@@ -181,6 +181,9 @@
             <span>Extract Text from PDF / NDL OCR…</span>
             <span class="dropdown-shortcut">⇧⌘P</span>
           </button>
+          <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); openAiImportModal();">
+            <span>Extract and Import Primary Texts…</span>
+          </button>
           <div class="topbar-dropdown-sep"></div>
           <button type="button" class="topbar-dropdown-item" onclick="closeExportMenu(); exportJsonBackup();">
             <span>Save Full Backup (.json)</span>
@@ -403,6 +406,17 @@
   </div>
 </div>
 
+<!-- Import a PDF extracted by the user's own AI -->
+<div class="modal-backdrop" id="aiImportModal" onclick="if(event.target===this) closeAiImportModal();">
+  <div class="modal-card" style="width:min(760px,95vw);max-height:90vh;">
+    <div class="modal-head">
+      <span>Extract and Import Primary Texts</span>
+      <button type="button" class="cw-btn" onclick="closeAiImportModal()">✕</button>
+    </div>
+    <div class="modal-body" id="aiImportModalBody"></div>
+  </div>
+</div>
+
 <!-- PDF Editorial Notes Import & Mapping Modal -->
 <div class="modal-backdrop" id="pdfNotesImportModal" onclick="if(event.target===this) closePdfNotesImportModal();">
   <div class="modal-card" style="width:min(720px,95vw);max-height:88vh;display:flex;flex-direction:column;">
@@ -472,6 +486,7 @@
 <script src="./ai-agent.js"></script>
 <script src="./sources.js"></script>
 <script src="./memos.js"></script>
+<script src="./ai-import.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

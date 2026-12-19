@@ -322,7 +322,12 @@ function buildDocxUint8Array(doc, exportOpts) {
   const wordFootnotes = [];
   const buildRunsWithFnInsertions = (rawText, isJapanese, insertions, isVertical) => {
     const text = rawText || "";
-    const sorted = (insertions || []).slice().sort((a, b) => (a.pos - b.pos) || (a.fn.num - b.fn.num));
+    // A footnote inside a 割注 goes right after it: Word can't put one in the middle
+    const blocks = isJapanese ? findWarichuRanges(text) : [];
+    const sorted = (insertions || []).map(ins => {
+      const w = blocks.find(x => ins.pos > x.s && ins.pos < x.e);
+      return w ? { ...ins, pos: w.e } : ins;
+    }).sort((a, b) => (a.pos - b.pos) || (a.fn.num - b.fn.num));
     const jpRunOpts = { size: 22, isVertical: Boolean(isVertical) };
     let runs = "";
     let cursor = 0;
@@ -870,6 +875,51 @@ function parseMarkdownRubyToParens(str) {
     });
 }
 
+// Links 書き下し and English to the sentences of 原文 when the counts agree
+function buildImportedSentMeta(pText, kkText, enText) {
+  const splitEnSentences = (txt) => {
+    const s = String(txt || "").trim();
+    if (!s) return [];
+    const spans = [];
+    const re = /[^.!?]+(?:[.!?]+["'”’\])]*)?/g;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      const seg = m[0].trim();
+      if (!seg) continue;
+      const start = s.indexOf(seg, m.index);
+      spans.push({ start, end: start + seg.length, snapshot: seg });
+    }
+    return spans;
+  };
+
+  const pUnits = (typeof splitByMaru === "function") ? splitByMaru(pText) : (pText ? [{ text: pText }] : []);
+  const slotCount = Math.max(1, pUnits.length);
+  const kkUnits = (typeof splitByMaru === "function" && kkText) ? splitByMaru(kkText) : [];
+  const enUnits = enText ? splitEnSentences(enText) : [];
+
+  const sentMeta = [];
+  for (let s = 0; s < slotCount; s++) {
+    let kkRanges = [];
+    let enRanges = [];
+    if (kkText) {
+      if (kkUnits.length === slotCount && kkUnits[s]) {
+        kkRanges = [{ start: kkUnits[s].start, end: kkUnits[s].end, snapshot: kkUnits[s].text }];
+      } else if (slotCount === 1) {
+        kkRanges = [{ start: 0, end: kkText.length, snapshot: kkText }];
+      }
+    }
+    if (enText) {
+      if (enUnits.length === slotCount && enUnits[s]) {
+        enRanges = [enUnits[s]];
+      } else if (slotCount === 1) {
+        enRanges = [{ start: 0, end: enText.length, snapshot: enText }];
+      }
+    }
+    sentMeta.push({ kkRanges, enRanges, notes: [] });
+  }
+  return sentMeta;
+}
+
 function parsePlainMarkdownToDoc(mdStr, filename) {
   const raw = String(mdStr || "").replace(/\r\n/g, "\n");
   const titleMatch = raw.match(/^#\s+(.+)$/m);
@@ -920,52 +970,13 @@ function parsePlainMarkdownToDoc(mdStr, filename) {
     primBlocks = splitBlocks(bodyOnly);
   }
 
-  const splitEnSentences = (txt) => {
-    const s = String(txt || "").trim();
-    if (!s) return [];
-    const spans = [];
-    const re = /[^.!?]+(?:[.!?]+["'”’\])]*)?/g;
-    let m;
-    while ((m = re.exec(s)) !== null) {
-      const seg = m[0].trim();
-      if (!seg) continue;
-      const start = s.indexOf(seg, m.index);
-      spans.push({ start, end: start + seg.length, snapshot: seg });
-    }
-    return spans;
-  };
-
   const maxLen = Math.max(1, primBlocks.length, kkBlocks.length, enBlocks.length);
   const paragraphs = [];
   for (let i = 0; i < maxLen; i++) {
     const pText = primBlocks[i] || "";
     const kkText = kkBlocks[i] || "";
     const enText = enBlocks[i] || "";
-    const pUnits = (typeof splitByMaru === "function") ? splitByMaru(pText) : (pText ? [{ text: pText }] : []);
-    const slotCount = Math.max(1, pUnits.length);
-    const kkUnits = (typeof splitByMaru === "function" && kkText) ? splitByMaru(kkText) : [];
-    const enUnits = enText ? splitEnSentences(enText) : [];
-
-    const sentMeta = [];
-    for (let s = 0; s < slotCount; s++) {
-      let kkRanges = [];
-      let enRanges = [];
-      if (kkText) {
-        if (kkUnits.length === slotCount && kkUnits[s]) {
-          kkRanges = [{ start: kkUnits[s].start, end: kkUnits[s].end, snapshot: kkUnits[s].text }];
-        } else if (slotCount === 1) {
-          kkRanges = [{ start: 0, end: kkText.length, snapshot: kkText }];
-        }
-      }
-      if (enText) {
-        if (enUnits.length === slotCount && enUnits[s]) {
-          enRanges = [enUnits[s]];
-        } else if (slotCount === 1) {
-          enRanges = [{ start: 0, end: enText.length, snapshot: enText }];
-        }
-      }
-      sentMeta.push({ kkRanges, enRanges, notes: [] });
-    }
+    const sentMeta = buildImportedSentMeta(pText, kkText, enText);
 
     paragraphs.push({
       id: `p${i + 1}`,
@@ -1117,6 +1128,10 @@ window.applyImportedMarkdownString = function(mdStr, filename, targetFolder) {
     }
   }
 
+  if (!importedDoc && looksLikeAiImportMarkdown(text)) {
+    openAiImportWithText(text, filename, typeof targetFolder === "string" ? targetFolder : "");
+    return;
+  }
   if (!importedDoc) {
     importedDoc = parsePlainMarkdownToDoc(text, filename);
   }

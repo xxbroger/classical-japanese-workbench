@@ -3578,6 +3578,56 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 .ai-diff-text { white-space: pre-wrap; }
 
 /* ---------------------------------------------------------------------------
+   Import with your own AI
+   --------------------------------------------------------------------------- */
+.ai-imp-intro, .ai-imp-hint { font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); }
+.ai-imp-step { display: flex; flex-direction: column; gap: 10px; }
+.ai-imp-step + .ai-imp-step { padding-top: 16px; border-top: 1px solid var(--hairline); }
+.ai-imp-step h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+.ai-imp-step-no {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700;
+}
+.ai-imp-opts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.ai-imp-opts-name { width: 34px; font-size: 12.5px; color: var(--ink-muted); }
+.ai-imp-opts .is-off { opacity: 0.45; }
+.ai-imp-actions { display: flex; align-items: center; gap: 10px; }
+.ai-imp-actions .btn { flex-shrink: 0; }
+.ai-imp-actions.is-end { justify-content: flex-end; }
+.modal-body textarea.ai-imp-ta { min-height: 130px; font-size: 13px; line-height: 1.6; }
+.ai-imp-details { font-size: 12.5px; color: var(--ink-muted); }
+.ai-imp-details summary { cursor: pointer; }
+.ai-imp-details textarea { margin: 8px 0; }
+.ai-imp-details ul { margin: 6px 0 0; padding-left: 20px; }
+.ai-imp-details pre {
+  margin: 8px 0 0; padding: 10px 12px; max-height: 240px; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--font-mono), var(--font-jp); font-size: 11.5px; line-height: 1.55;
+  color: var(--ink); background: var(--bg-subtle);
+  border: 1px solid var(--hairline); border-radius: var(--r-sm);
+  user-select: text; -webkit-user-select: text;
+}
+.ai-imp-facts { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+.ai-imp-facts span { padding: 3px 9px; border-radius: 99px; background: var(--bg-subtle); border: 1px solid var(--hairline); }
+.ai-imp-problems { padding: 9px 12px; border-radius: var(--r-sm); font-size: 12.5px; line-height: 1.55; background: var(--bg-subtle); border: 1px solid var(--hairline); }
+.ai-imp-problems.is-fix { background: var(--shu-soft); }
+.ai-imp-problems.is-fix strong { color: var(--shu); }
+.ai-imp-problems ul { margin: 4px 0 0; padding-left: 18px; max-height: 130px; overflow-y: auto; }
+.ai-imp-preview { max-height: 340px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: var(--r-md); }
+.ai-imp-para { display: flex; gap: 12px; padding: 12px 14px; }
+.ai-imp-para + .ai-imp-para { border-top: 1px solid var(--hairline); }
+.ai-imp-para-name { flex: 0 0 18px; padding-top: 7px; font-size: 11.5px; text-align: right; color: var(--ink-faint); }
+.ai-imp-para-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ai-imp-layer-name { font-size: 11px; color: var(--ink-faint); }
+.ai-imp-text { font-family: var(--font-jp); font-size: 17px; line-height: 2.2; overflow-wrap: anywhere; }
+.ai-imp-layer.is-english .ai-imp-text { font-family: var(--font-en); font-size: 14.5px; line-height: 1.6; }
+.ai-imp-num { font-family: var(--font-ui); font-size: 10.5px; font-weight: 700; color: var(--shu); }
+.ai-imp-note { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; line-height: 1.55; }
+.ai-imp-note > span:last-child { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-imp-note .pdf-note-anchor-pill { flex-shrink: 0; max-width: 40%; }
+
+/* ---------------------------------------------------------------------------
    Narrow windows
    --------------------------------------------------------------------------- */
 @media (max-width: 1320px) {
