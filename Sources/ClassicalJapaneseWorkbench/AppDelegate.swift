@@ -152,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         importPdf.keyEquivalentModifierMask = [.command, .shift]
         fileMenu.addItem(importPdf)
 
-        fileMenu.addItem(NSMenuItem(title: "Extract and Import Primary Texts…", action: #selector(MainWindowController.menuImportWithOwnAI(_:)), keyEquivalent: ""))
+        fileMenu.addItem(NSMenuItem(title: "Extract and Import with External AI…", action: #selector(MainWindowController.menuImportWithOwnAI(_:)), keyEquivalent: ""))
 
         let feedRaw = NSMenuItem(title: "Feed / Edit Raw Text…", action: #selector(MainWindowController.menuFeedRawText(_:)), keyEquivalent: "R")
         feedRaw.keyEquivalentModifierMask = [.command, .shift]

@@ -2520,7 +2520,7 @@ function renderPdfExtractModalBody(statusMsg) {
         <button type="button" class="btn btn-sm ${!isKoten ? "active" : ""}" onclick="setPdfOcrEngine('ai')" ${aiState.pdfExtracting ? "disabled" : ""}>✦ AI Vision</button>
         <button type="button" class="btn btn-sm ${isKoten ? "active" : ""}" onclick="setPdfOcrEngine('kotenocr')" ${aiState.pdfExtracting ? "disabled" : ""}>📜 NDL古典籍OCR-Lite (Offline)</button>
       </div>
-      ${!isKoten && !aiState.pdfExtracting ? `<button type="button" class="btn btn-sm" onclick="openAiImportModal()" title="Let Claude, ChatGPT, Gemini or another AI extract the PDF, then paste its reply">No API key? Use your own AI…</button>` : ""}
+      ${!isKoten && !aiState.pdfExtracting ? `<button type="button" class="btn btn-sm" onclick="openAiImportModal()" title="Let Claude, ChatGPT, Gemini or another AI extract the PDF, then paste its reply">No API key? Use an external AI…</button>` : ""}
       ${isKoten ? `<span class="ai-key-pill ${kotenReady ? "is-ok" : ""}" title="${escapeHtml((aiState.kotenOcrStatus && aiState.kotenOcrStatus.repoPath) || "")}">${kotenReady ? "Local CPU Ready" : "Not Found"}</span>` : ""}
     </div>
 

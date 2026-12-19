@@ -1,5 +1,5 @@
 // ============================================================================
-// EXTRACT AND IMPORT PRIMARY TEXTS (with any outside AI, no API key)
+// EXTRACT AND IMPORT WITH EXTERNAL AI (no API key needed)
 // The app writes instructions for any outside AI (Claude, ChatGPT, Gemini…), the user brings the
 // reply back as Markdown, and the reply is tidied, checked and previewed before it is imported.
 // ============================================================================
@@ -730,7 +730,7 @@ function applyAiImport() {
     if (!doc) return;
     if (doc.id !== activeDocId) selectDoc(doc.id);
     else uncoverText();
-    pushUndoSnapshot("Import primary texts", "");
+    pushUndoSnapshot("Import with external AI", "");
     let incoming = JSON.parse(JSON.stringify(result.paragraphs));
     const fillFrom = aiImportFillStart(doc, result);
     if (fillFrom >= 0) {

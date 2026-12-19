@@ -2403,7 +2403,7 @@ function renderBanner() {
             ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openEditDocInfoModal();"><span>Edit Title &amp; Info…</span><span class="dropdown-shortcut">⌘I</span></button>` : ""}
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openManageSourcesModal();"><span>Attach / Manage Attachments…</span><span class="dropdown-shortcut">⌥⌘O</span></button>
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); revealDocSourcesInFinder();"><span>Show Attachments in Finder</span></button>
-            ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openPdfExtractModal();"><span>Extract Text from PDF / OCR…</span><span class="dropdown-shortcut">⇧⌘P</span></button><button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openAiImportModal();"><span>Extract and Import Primary Texts…</span></button>` : ""}
+            ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openPdfExtractModal();"><span>Extract Text from PDF / OCR…</span><span class="dropdown-shortcut">⇧⌘P</span></button><button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); openAiImportModal();"><span>Extract and Import with External AI…</span></button>` : ""}
             ${isScribe ? `<button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); toggleDocKakikudashiLayer();"><span>${doc.hasKakikudashi ? "Hide 書き下し Layer" : "Enable 書き下し Layer"}</span><span class="dropdown-shortcut">⇧⌘K</span></button>` : ""}
             <button type="button" class="topbar-dropdown-item" onclick="closeDocActionsMenu(); toggleWitnessDrawer();"><span>Source &amp; Witness Notes</span></button>
             ${isScribe ? `<div class="topbar-dropdown-sep"></div><button type="button" class="topbar-dropdown-item is-danger" onclick="closeDocActionsMenu(); resetDemoData();"><span>Restore Starter Library…</span></button>` : ""}
@@ -7210,7 +7210,7 @@ function openNewDocModal(prefillFolder, prefillLibId) {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="display:flex;gap:8px;">
         <button type="button" class="btn" onclick="importMarkdownFromNewDocModal()" title="Create a new text directly from a Markdown (.md) file">Import .md File…</button>
-        <button type="button" class="btn" onclick="importWithOwnAiFromNewDocModal()" title="Let Claude, ChatGPT, Gemini or another AI extract a PDF for you. No API key needed">Extract and Import Primary Texts…</button>
+        <button type="button" class="btn" onclick="importWithOwnAiFromNewDocModal()" title="Let Claude, ChatGPT, Gemini or another AI extract a PDF for you. No API key needed">Extract and Import with External AI…</button>
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn" onclick="closeNewDocModal()">Cancel</button>
