@@ -28,7 +28,7 @@ All recent updates are integrated and live in the current build:
 ```text
 Classical Japanese Workbench Local/
 ├── Classical Japanese Workbench.app/   # Built, ad-hoc signed macOS application bundle
-├── build.sh                            # Compiles Swift sources, generates AppIcon.icns, bundles & signs .app
+├── build.sh                            # Compiles Swift sources, bundles & signs .app
 ├── Package.swift                       # Swift package manifest
 ├── README.md                           # High-level project README
 ├── HANDOFF.md                          # This handoff document
@@ -43,7 +43,8 @@ Classical Japanese Workbench Local/
 │   └── setup_metom.sh                  # One-click Metom installer (~23 MB ViT + isolated .venv)
 ├── Resources/
 │   ├── Info.plist
-│   ├── AppIcon.icns
+│   ├── AppIcon.icns                    # Made by Icon source/make-icon.swift, like WebUI/app-icon.png (sidebar logo)
+│   ├── Icon source/                    # The owl picture and the script that makes both icons from it
 │   └── WebUI/
 │       ├── index.html                  # App shell, topbar, panes, and modal containers
 │       ├── styles.css                  # Full desk/washi theme, tategaki/yokogaki, sidebar tree, 3-way model switcher & viewer styling
@@ -56,7 +57,7 @@ Classical Japanese Workbench Local/
 │       ├── export.js                   # Word (.docx), Markdown (.md), and JSON backup export/import
 │       └── seed-corpus.js              # Starter classical Japanese texts
 └── Sources/ClassicalJapaneseWorkbench/
-    ├── main.swift                      # Entry point & `--self-test` / `--generate-icns` CLI flags
+    ├── main.swift                      # Entry point & `--self-test` CLI flag
     ├── AppDelegate.swift               # Native macOS menu bar, file open handler, graceful shutdown
     ├── MainWindowController.swift      # Main NSWindow, WKWebView, JS↔Swift nativeBridge router, `metomInspectCrop` & `kotenAppLaunch`
     ├── StorageManager.swift            # Thread-safe local persistence (`workbench_state.json`) & rolling daily backups
@@ -70,8 +71,7 @@ Classical Japanese Workbench Local/
     ├── KeychainManager.swift           # macOS Keychain storage for API keys
     ├── DictionaryManager.swift         # Offline MDict folder indexing, lookup routing & `dict://` URL scheme handler
     ├── MDictReader.swift               # Read-only native Swift MDict v2.0 (`.mdx` / `.mdd`) parser
-    ├── KanjiNormalizer.swift           # Historical/variant kanji & kana normalization for dictionary lookup
-    └── IconGenerator.swift             # Programmatic multi-resolution macOS app icon generator
+    └── KanjiNormalizer.swift           # Historical/variant kanji & kana normalization for dictionary lookup
 ```
 
 ---
@@ -173,7 +173,7 @@ All user-facing UI labels were renamed from "Primary Sources (`原典`)" to **At
 Run all commands from `~/Classical Japanese Workbench Local/`:
 
 ```bash
-# 1. Build, generate AppIcon.icns, assemble bundle, strip xattrs, and ad-hoc sign
+# 1. Build, assemble bundle, strip xattrs, and ad-hoc sign
 ./build.sh
 
 # 2. Run built-in native + WebUI self-test (verifies corpus, providers, PDFKit, AI undo, docx zip, storage)

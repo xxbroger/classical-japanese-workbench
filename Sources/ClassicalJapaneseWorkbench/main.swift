@@ -4,17 +4,6 @@ import JavaScriptCore
 
 let args = CommandLine.arguments
 
-if let idx = args.firstIndex(of: "--generate-icns"), idx + 1 < args.count {
-    let destURL = URL(fileURLWithPath: args[idx + 1])
-    do {
-        try IconGenerator.exportIcnsFile(to: destURL)
-        exit(0)
-    } catch {
-        fputs("Failed to export icns: \(error)\n", stderr)
-        exit(1)
-    }
-}
-
 // Release signing helpers for release.sh (see UpdateManager)
 if let idx = args.firstIndex(of: "--release-keygen"), idx + 1 < args.count {
     exit(UpdateManager.cliKeygen(keyPath: args[idx + 1]))

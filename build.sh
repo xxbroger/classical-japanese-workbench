@@ -44,9 +44,6 @@ else
   lipo -create "${SLICES[@]}" -output "$BUILD_TMP/$EXEC_NAME"
 fi
 
-echo "==> Generating native multi-resolution AppIcon.icns..."
-"$BUILD_TMP/$EXEC_NAME" --generate-icns "$SCRIPT_DIR/Resources/AppIcon.icns"
-
 echo "==> Assembling '${APP_NAME}.app' bundle in clean local temp directory..."
 STAGED_APP="$BUILD_TMP/${APP_NAME}.app"
 STAGED_CONTENTS="$STAGED_APP/Contents"

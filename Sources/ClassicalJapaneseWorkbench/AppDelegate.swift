@@ -5,7 +5,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingOpenFileURLs: [URL] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.applicationIconImage = IconGenerator.makeAppIcon(size: 512)
+        // Set here too, so the Dock shows the right icon at once after an update changes it
+        if let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) {
+            NSApp.applicationIconImage = icon
+        }
         setupMainMenu()
 
         let controller = MainWindowController()

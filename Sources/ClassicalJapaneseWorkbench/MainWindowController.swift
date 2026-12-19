@@ -172,6 +172,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         let aiImportJs = try String(contentsOf: webUIDir.appendingPathComponent("ai-import.js"), encoding: .utf8)
         let appJs = try String(contentsOf: webUIDir.appendingPathComponent("app.js"), encoding: .utf8)
 
+        let logo = try Data(contentsOf: webUIDir.appendingPathComponent("app-icon.png"))
+        html = html.replacingOccurrences(
+            of: "src=\"./app-icon.png\"",
+            with: "src=\"data:image/png;base64,\(logo.base64EncodedString())\""
+        )
         html = html.replacingOccurrences(
             of: "<link rel=\"stylesheet\" href=\"./styles.css\">",
             with: "<style>\n\(css)\n</style>"
