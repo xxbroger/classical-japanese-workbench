@@ -3911,7 +3911,9 @@ let cwPopoutOpening = false;
 // Show the editor for the active sentence: in its own window (Mac default) or docked in this window
 function showCompanionEditor() {
   if (windowMode === "window" && cwPopoutSupported()) {
-    if (!cwPoppedOut) popOutCompanionWindow();
+    // Already open but perhaps behind this window: choosing a sentence means editing it, so bring it back
+    if (cwPoppedOut) nativeBridge.invoke("cwPopoutRaise").catch(() => {});
+    else popOutCompanionWindow();
     return;
   }
   const cw = document.getElementById("companionWindow");

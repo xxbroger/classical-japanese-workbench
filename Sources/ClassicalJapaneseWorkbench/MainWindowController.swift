@@ -360,6 +360,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
             }
             replyHandler(["ok": true, "isOpen": editorPopout != nil], nil)
 
+        case "cwPopoutRaise":
+            if let win = editorPopout?.window {
+                if win.isMiniaturized { win.deminiaturize(nil) }
+                win.makeKeyAndOrderFront(nil)
+            }
+            replyHandler(["ok": true, "isOpen": editorPopout != nil], nil)
+
         case "cwPopoutClose":
             replyHandler(["ok": true], nil)
             DispatchQueue.main.async { [weak self] in
