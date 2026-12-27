@@ -2595,7 +2595,7 @@ function renderPdfExtractModalBody(statusMsg) {
       ${!isKoten ? `
         <div class="pdf-custom-prompt-wrap">
           <div class="pdf-custom-prompt-head">
-            <label for="pdfCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-faint);">(optional)</span></label>
+            <label for="pdfCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-tertiary);">(optional)</span></label>
             ${opts.customPrompt ? `<button type="button" class="ai-link-btn" onclick="clearPdfCustomPrompt()">Clear</button>` : ""}
           </div>
           <textarea id="pdfCustomPromptTa" class="pdf-custom-prompt-ta" rows="2" placeholder="e.g. Skip the modern Japanese translation at the bottom of the page; preserve collation variants as {{base|variant}}; keep historical kana orthography…" oninput="onPdfOptionChanged()" ${aiState.pdfExtracting ? "disabled" : ""}>${escapeHtml(opts.customPrompt || "")}</textarea>
@@ -3043,7 +3043,7 @@ function renderPdfNotesImportModalBody(statusMsg) {
 
       <div class="pdf-custom-prompt-wrap">
         <div class="pdf-custom-prompt-head">
-          <label for="pdfNotesCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-faint);">(optional)</span></label>
+          <label for="pdfNotesCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-tertiary);">(optional)</span></label>
           ${pdfNotesState.customPrompt ? `<button type="button" class="ai-link-btn" onclick="clearPdfNotesCustomPrompt()">Clear</button>` : ""}
         </div>
         <textarea id="pdfNotesCustomPromptTa" class="pdf-custom-prompt-ta" rows="2" placeholder="e.g. Only import notes for 下巻 序 (skip 第一縁 on page 3); include source citation SNKBT 30…" oninput="onPdfNotesOptionChanged()" ${pdfNotesState.extracting ? "disabled" : ""}>${escapeHtml(pdfNotesState.customPrompt || "")}</textarea>

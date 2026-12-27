@@ -4253,7 +4253,7 @@ function renderOptionalKakikudashiCard(doc, para, idx, sentMeta) {
         <span>書き下し Kakikudashi</span>
         ${isScribe ? `<button type="button" class="btn btn-sm" id="cwAiKkBtn" onclick="aiDraftForActiveSentence('kakikudashi')" title="Generate 書き下し for this sentence with AI">✦ AI Draft</button>` : ""}
       </div>
-      <div class="cw-tategaki-preview" id="${previewId}">${assignedText ? renderJapaneseRich(assignedText, `cw_kk_${para.id}_${idx}`) : `<span style="color:var(--ink-faint);font-size:13px;">（未紐付・未入力）</span>`}</div>
+      <div class="cw-tategaki-preview" id="${previewId}">${assignedText ? renderJapaneseRich(assignedText, `cw_kk_${para.id}_${idx}`) : `<span style="color:var(--ink-tertiary);font-size:13px;">（未紐付・未入力）</span>`}</div>
       ${editorHtml}
       <div>
         <span class="en-mapper-toggle" onclick="toggleKkSpanMapper()">
@@ -4299,7 +4299,7 @@ function renderEnglishProductCard(doc, para, idx, sentMeta) {
   if (!isScribe) {
     mainEditorHtml = assignedText
       ? `<div class="cw-en-preview">${escapeHtml(assignedText)}</div>`
-      : `<div style="font-size:12.5px;color:var(--ink-faint);font-style:italic;">No English translation yet.</div>`;
+      : `<div style="font-size:12.5px;color:var(--ink-tertiary);font-style:italic;">No English translation yet.</div>`;
   } else if (ranges.length <= 1) {
     mainEditorHtml = `
       <textarea
@@ -4689,7 +4689,7 @@ function onDirectSpanInput(paraId, idx, layerKind, newVal, previewId) {
     if (prev) {
       prev.innerHTML = newVal
         ? renderJapaneseRich(newVal, `cw_kk_${para.id}_${idx}`)
-        : `<span style="color:var(--ink-faint);font-size:13px;">（未紐付・未入力）</span>`;
+        : `<span style="color:var(--ink-tertiary);font-size:13px;">（未紐付・未入力）</span>`;
     }
   }
 
@@ -4716,7 +4716,7 @@ function renderParagraphSpanMapperBox(para, activeIdx, layerKind) {
   const full = para[textField] || "";
   if (!full) {
     const label = layerKind === "kakikudashi" ? "書き下し" : "English";
-    return `<span style="color:var(--ink-faint);font-style:italic;">Paragraph has no ${label} text yet — type above or click "✎ Full Para" to paste a full paragraph.</span>`;
+    return `<span style="color:var(--ink-tertiary);font-style:italic;">Paragraph has no ${label} text yet — type above or click "✎ Full Para" to paste a full paragraph.</span>`;
   }
 
   const { units, metaArr } = getParaUnitsAndMeta(para);
@@ -5061,7 +5061,7 @@ function renderNotesRail() {
 
   if (notesRailTab === "comments") {
     if (comments.length === 0) {
-      body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-faint);line-height:1.6;padding:12px 6px;">No private comments on this text yet.<br><br>Drag-select any word or phrase and click <strong>Comment</strong> to leave a personal note (excluded from exports).</div>`;
+      body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-tertiary);line-height:1.6;padding:12px 6px;">No private comments on this text yet.<br><br>Drag-select any word or phrase and click <strong>Comment</strong> to leave a personal note (excluded from exports).</div>`;
       return;
     }
     body.innerHTML = comments.map(cm => {
@@ -5100,7 +5100,7 @@ function renderNotesRail() {
   }
 
   if (footnotes.length === 0) {
-    body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-faint);line-height:1.6;padding:12px 6px;">No editorial notes on this text yet.<br><br>Click any sentence and press <strong>+ Add Note</strong>, or drag-select any word or phrase to highlight and add a note.</div>`;
+    body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-tertiary);line-height:1.6;padding:12px 6px;">No editorial notes on this text yet.<br><br>Click any sentence and press <strong>+ Add Note</strong>, or drag-select any word or phrase to highlight and add a note.</div>`;
     return;
   }
 
@@ -6902,7 +6902,7 @@ function renderRawPdfDrawerHtml(layer, currentVal) {
         </div>
         <div class="pdf-custom-prompt-wrap" style="margin-top:8px;">
           <div class="pdf-custom-prompt-head">
-            <label for="rawPdfCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-faint);">(optional)</span></label>
+            <label for="rawPdfCustomPromptTa"><strong>Custom Prompt / Instructions</strong> <span style="font-weight:400;color:var(--ink-tertiary);">(optional)</span></label>
             ${opts.customPrompt ? `<button type="button" class="ai-link-btn" onclick="clearRawPdfCustomPrompt()">Clear</button>` : ""}
           </div>
           <textarea id="rawPdfCustomPromptTa" class="pdf-custom-prompt-ta" rows="2" placeholder="e.g. Skip modern translation at the bottom; keep historical kana orthography; preserve collation variants as {{base|variant}}…" oninput="onRawPdfOptionChanged()" ${extracting ? "disabled" : ""}>${escapeHtml(opts.customPrompt || "")}</textarea>

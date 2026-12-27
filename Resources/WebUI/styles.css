@@ -24,7 +24,8 @@
   /* Ink */
   --ink: #23251f;
   --ink-muted: #5d6159;
-  --ink-faint: #8d9188;
+  --ink-tertiary: #63675f;    /* the smallest text: counts, hints, shortcuts (4.6:1 or better on every surface) */
+  --ink-faint: #8d9188;       /* not for text: arrows, icons, placeholders, hover borders */
   --ink-on-accent: #ffffff;
 
   /* Lines */
@@ -37,7 +38,9 @@
   --accent-hover: #213758;
   --accent-soft: #e7ecf4;
   --accent-tint: rgba(43, 69, 112, 0.09);
-  --focus-ring: 0 0 0 3px rgba(43, 69, 112, 0.22);
+  --focus-ring: 0 0 0 3px rgba(43, 69, 112, 0.22);   /* soft halo for text fields, which also turn their border indigo */
+  --focus-outline: 2px solid rgba(43, 69, 112, 0.7); /* keyboard focus on buttons, tabs and links (3.7:1 or better) */
+  --focus-offset: 1px;
 
   /* 朱 Vermilion — annotation */
   --shu: #b13a23;
@@ -73,15 +76,50 @@
   --font-en: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Hiragino Sans", sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --font-prose: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;   /* memos */
+
+  /* Reading text. The reader sets these; ruby, 返り点, 送り仮名 and 割注 are
+     fractions of them (em) and must never be tied to the interface sizes below. */
   --jp-size: 19px;
   --en-size: 16px;
   --edit-size: 14.5px;
 
+  /* Interface text: six sizes, three weights. Nothing in the chrome goes below 10px. */
+  --text-title: 17px;    --text-title-lh: 22px;     /* modal titles */
+  --text-heading: 15px;  --text-heading-lh: 20px;   /* panel and settings section heads */
+  --text-body: 13px;     --text-body-lh: 18px;      /* rows, menus, notes, inputs (20px for paragraphs) */
+  --text-control: 12px;  --text-control-lh: 15px;   /* buttons, toolbar labels, tabs, chips */
+  --text-caption: 11px;  --text-caption-lh: 14px;   /* counts, hints, shortcuts, section labels */
+  --text-micro: 10px;    --text-micro-lh: 13px;     /* badges only */
+  --weight-regular: 400;
+  --weight-medium: 500;     /* controls */
+  --weight-semibold: 600;   /* titles and the selected item */
+
+  /* Spacing: a 4px grid with two half steps for dense controls */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 40px;
+
+  /* Control heights. Tokens, not numbers, so another platform can set its own. */
+  --h-min: 20px;   /* the smallest clickable area anywhere */
+  --h-sm: 24px;    /* dense panel controls and anything floating over the text */
+  --h-md: 28px;    /* standard: toolbar and panel buttons, inputs, tree rows */
+  --h-lg: 32px;    /* the one main button of a modal */
+
   /* Shape & depth */
-  --r-xs: 5px;
-  --r-sm: 7px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-mark: 2px;   /* marks inside the text: kept sharp on purpose */
+  --r-xs: 5px;     /* items inside a control: segments, menu rows, chips */
+  --r-sm: 7px;     /* controls: buttons, inputs, tree rows */
+  --r-md: 10px;    /* cards, menus, popovers */
+  --r-lg: 14px;    /* modals and floating windows */
+  --r-pill: 999px; /* badges and count pills */
   --shadow-1: 0 1px 2px rgba(28, 32, 26, 0.06);
   --shadow-pop: 0 14px 36px rgba(28, 32, 26, 0.15), 0 2px 6px rgba(28, 32, 26, 0.06);
   --shadow-modal: 0 28px 72px rgba(20, 24, 18, 0.24), 0 3px 10px rgba(20, 24, 18, 0.08);
@@ -105,12 +143,15 @@ body {
 }
 button, input, select, textarea { font-family: inherit; color: inherit; }
 button:focus { outline: none; }
+/* Keyboard focus. An outline, not a shadow, so that buttons with a shadow of
+   their own (selected segments, active toolbar buttons) show it too. */
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,
+summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
 }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 ::selection { background: rgba(43, 69, 112, 0.2); }
@@ -207,7 +248,7 @@ body.is-fullscreen .sidebar-header { padding-top: 16px; }
 .corpus-group-label {
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   padding: 10px 8px 6px;
   user-select: none;
 }
@@ -250,7 +291,7 @@ body.is-fullscreen .sidebar-header { padding-top: 16px; }
 }
 .lib-folder-count {
   font-size: 11px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -810,7 +851,7 @@ body.is-fullscreen aside.sidebar.collapsed ~ .workspace header.topbar { padding-
 .dropdown-shortcut {
   font-size: 12px;
   font-weight: 400;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   letter-spacing: 0.04em;
 }
 .topbar-dropdown-item:hover:not(:disabled) .dropdown-shortcut { color: rgba(255, 255, 255, 0.8); }
@@ -843,6 +884,7 @@ body.is-fullscreen aside.sidebar.collapsed ~ .workspace header.topbar { padding-
   cursor: pointer;
 }
 .typo-stepper button:hover { background: var(--bg-press); }
+.typo-stepper button:focus-visible { outline-offset: -2px; }   /* the stepper clips its children, so the ring goes inside */
 .typo-stepper span {
   min-width: 46px;
   text-align: center;
@@ -915,7 +957,7 @@ body.is-fullscreen aside.sidebar.collapsed ~ .workspace header.topbar { padding-
   flex-basis: 100%;
   font-size: 12px;
   font-weight: 500;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   font-family: var(--font-jp);
   letter-spacing: 0.02em;
 }
@@ -1493,7 +1535,7 @@ aside.side-rail.collapsed { display: none; }
 }
 .side-rail-tab:hover { color: var(--ink); }
 .side-rail-tab.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
-.side-rail-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--r-xs); }
+.side-rail-tab:focus-visible { outline-offset: -2px; border-radius: var(--r-xs); }
 .notes-rail, .ai-agent-rail, .dict-rail {
   flex: 1;
   min-height: 0;
@@ -1586,14 +1628,14 @@ aside.side-rail.collapsed { display: none; }
   font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  background: rgba(35, 37, 31, 0.08);
+  background: rgba(35, 37, 31, 0.06);
   color: var(--ink-muted);
 }
 .rail-tab-btn.active .rail-cnt { background: var(--shu-soft); color: var(--shu); }
 .rail-tab-btn.active.is-comments-tab .rail-cnt { background: var(--plum-soft); color: var(--plum); }
 .notes-rail-sub {
   font-size: 11.5px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   padding: 0 2px;
 }
 
@@ -2121,7 +2163,7 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
 .cw-layer-chip {
   border: 0;
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   font: 500 12px var(--font-ui);
   height: 22px;
   padding: 0 9px;
@@ -2911,7 +2953,7 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
 }
 .dict-mgr-meta {
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3006,7 +3048,7 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 }
 .settings-card-row:last-child { border-bottom: none; }
 .settings-card-row strong { font-weight: 600; }
-.settings-card-sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; line-height: 1.45; }
+.settings-card-sub { font-size: 12px; color: var(--ink-tertiary); margin-top: 2px; line-height: 1.45; }
 .settings-card-row input[type="text"],
 .settings-card-row input[type="password"] {
   height: 30px;
@@ -3181,7 +3223,7 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 .ai-msg-badge {
   font-size: 11px;
   font-weight: 500;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   padding: 0 2px;
 }
 .ai-tool-logs {
@@ -3259,7 +3301,7 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
   justify-content: space-between;
   gap: 8px;
 }
-.ai-composer-hint { font-size: 11px; color: var(--ink-faint); }
+.ai-composer-hint { font-size: 11px; color: var(--ink-tertiary); }
 
 /* Floating "undo this AI run" bar */
 .ai-run-undo-bar {
@@ -3606,9 +3648,9 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 .ai-imp-preview { max-height: 340px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: var(--r-md); }
 .ai-imp-para { display: flex; gap: 12px; padding: 12px 14px; }
 .ai-imp-para + .ai-imp-para { border-top: 1px solid var(--hairline); }
-.ai-imp-para-name { flex: 0 0 18px; padding-top: 7px; font-size: 11.5px; text-align: right; color: var(--ink-faint); }
+.ai-imp-para-name { flex: 0 0 18px; padding-top: 7px; font-size: 11.5px; text-align: right; color: var(--ink-tertiary); }
 .ai-imp-para-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.ai-imp-layer-name { font-size: 11px; color: var(--ink-faint); }
+.ai-imp-layer-name { font-size: 11px; color: var(--ink-tertiary); }
 .ai-imp-text { font-family: var(--font-jp); font-size: 17px; line-height: 2.2; overflow-wrap: anywhere; }
 .ai-imp-layer.is-english .ai-imp-text { font-family: var(--font-en); font-size: 14.5px; line-height: 1.6; }
 .ai-imp-num { font-family: var(--font-ui); font-size: 10.5px; font-weight: 700; color: var(--shu); }
@@ -3775,7 +3817,7 @@ body.jp-horizontal .warichu-box {
   border-radius: var(--r-xs);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 600;
@@ -3834,7 +3876,7 @@ body.jp-horizontal .warichu-box {
 }
 .lib-attach-empty {
   font-size: 11px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   padding: 3px 6px;
 }
 .lib-attach-row {
@@ -4370,7 +4412,7 @@ body.jp-horizontal .para-folio-chip {
   margin-left: auto;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 10.5px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4712,7 +4754,7 @@ body.jp-horizontal .para-folio-chip {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   user-select: none;
 }
 
@@ -4825,7 +4867,7 @@ body.jp-horizontal .para-folio-chip {
   color: var(--ink-muted);
 }
 .lt-attach.is-active .lt-name { color: var(--ink); font-weight: 550; }
-.lt-attach.is-missing .lt-name { color: var(--ink-faint); font-style: italic; }
+.lt-attach.is-missing .lt-name { color: var(--ink-tertiary); font-style: italic; }
 .lt-attach .lib-attach-rename-inp {
   flex: 1 1 auto;
   min-width: 0;
@@ -4851,7 +4893,7 @@ body.jp-horizontal .para-folio-chip {
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
 }
 .lt-meta svg { width: 11px; height: 11px; }
 .lt-row .sv-missing-dot { margin: 0 2px; }
@@ -4904,7 +4946,7 @@ body.jp-horizontal .para-folio-chip {
   padding: 4px 6px 4px calc(2px + var(--depth, 0) * 15px + 26px);
   font-size: 11.5px;
   font-style: italic;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
   user-select: none;
 }
 
@@ -5009,7 +5051,7 @@ body.jp-horizontal .para-folio-chip {
   gap: 8px;
   margin-top: 14px;
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-tertiary);
 }
 .vault-link {
   padding: 0;
@@ -5056,7 +5098,7 @@ body.jp-horizontal .para-folio-chip {
    ========================================================================== */
 .cw-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
 .cw-nav .cw-btn:disabled { opacity: 0.4; cursor: default; }
-.cw-pos { font: 500 11.5px var(--font-ui); color: var(--ink-faint); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.cw-pos { font: 500 11.5px var(--font-ui); color: var(--ink-tertiary); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 .cw-popout-btn, .cw-dock-back-btn { display: none; }
 body.cw-can-popout .cw-popout-btn { display: inline-flex; }
 body.cw-can-popout #winMode_float { display: none; }
@@ -5144,7 +5186,7 @@ html.cw-popout-window .cw-header { cursor: default; }
 .memo-head { display: flex; align-items: center; gap: 4px; padding: 12px 20px 6px; }
 .memo-head > .tb-btn:first-child { min-width: 0; }
 .memo-back-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-jp); }
-.memo-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--ink-faint); white-space: nowrap; }
+.memo-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--ink-tertiary); white-space: nowrap; }
 .memo-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -5191,7 +5233,7 @@ html.cw-popout-window .cw-header { cursor: default; }
   outline: none;
   background: transparent;
   color: var(--ink);
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;
+  font-family: var(--font-prose);
   font-size: 26px;
   font-weight: 600;
 }
@@ -5204,7 +5246,7 @@ html.cw-popout-window .cw-header { cursor: default; }
   margin: 0 auto;
   outline: none;
   color: var(--ink);
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;
+  font-family: var(--font-prose);
   font-size: var(--en-size);
   line-height: 1.7;
   overflow-wrap: break-word;
