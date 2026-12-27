@@ -271,7 +271,7 @@ function renderOpenAiModelPickerDropdown() {
         const active = m === currentModel;
         const safeP = escapeHtml(st.providerId).replace(/'/g, "\\'");
         const safeM = escapeHtml(m).replace(/'/g, "\\'");
-        return `<button type="button" class="ai-model-dd-item ${active ? "active" : ""}" onmousedown="event.preventDefault();" onclick="pickAiModelFromDropdown('${st.scope}', '${safeP}', '${safeM}', event)"><span>${escapeHtml(m)}</span>${active ? '<span class="ai-model-dd-check">✓</span>' : ""}</button>`;
+        return `<button type="button" class="ai-model-dd-item ${active ? "active" : ""}" onmousedown="event.preventDefault();" onclick="pickAiModelFromDropdown('${st.scope}', '${safeP}', '${safeM}', event)"><span>${escapeHtml(m)}</span>${active ? `<span class="ai-model-dd-check">${UI_ICONS.check}</span>` : ""}</button>`;
       }).join("")
     : `<div class="ai-model-dd-empty">No matching models — you can still type any custom model ID and press Save.</div>`;
 
@@ -494,11 +494,11 @@ function renderAiRunUndoBanner() {
   const summary = cp.edits[cp.edits.length - 1].summary || cp.label;
   bar.innerHTML = `
     <div class="ai-undo-bar-left">
-      <span class="ai-sparkle-dot">✦</span>
+      <span class="ai-sparkle-dot">${UI_ICONS.ai}</span>
       <span><strong>AI edited ${count} ${count === 1 ? "item" : "items"}</strong> in this run (${escapeHtml(summary)})</span>
     </div>
     <div class="ai-undo-bar-actions">
-      <button type="button" class="ai-undo-btn" onclick="undoAiRunChanges('${escapeHtml(cp.id)}')">↶ Undo All Changes in Run</button>
+      <button type="button" class="ai-undo-btn" onclick="undoAiRunChanges('${escapeHtml(cp.id)}')">${UI_ICONS.undo} Undo All Changes in Run</button>
       <button type="button" class="ai-keep-btn" onclick="dismissAiRunUndoBanner()">Keep</button>
     </div>
   `;
@@ -1490,8 +1490,8 @@ window.aiDraftForActiveSentence = async function(targetLayer) {
 
   const btnId = targetLayer === "kakikudashi" ? "cwAiKkBtn" : "cwAiEnBtn";
   const btnEl = document.getElementById(btnId);
-  const origLabel = btnEl ? btnEl.textContent : "";
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "✦ Drafting…"; }
+  const origLabel = btnEl ? btnEl.innerHTML : "";
+  if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = `${UI_ICONS.ai} Drafting…`; }
 
   const runId = beginAiRunCheckpoint(targetLayer === "kakikudashi" ? "Draft 書き下し" : "Draft English");
   try {
@@ -1536,7 +1536,7 @@ window.aiDraftForActiveSentence = async function(targetLayer) {
     alert("AI draft failed: " + (err.message || err));
   } finally {
     finalizeAiRunCheckpoint(runId);
-    if (btnEl) { btnEl.disabled = false; btnEl.textContent = origLabel || "✦ AI Draft"; }
+    if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origLabel || `${UI_ICONS.ai} AI Draft`; }
   }
 };
 
@@ -2485,7 +2485,7 @@ function renderPdfExtractModalBody(statusMsg) {
                 ${fn.anchor ? `<span class="pdf-note-anchor-pill">「${escapeHtml(fn.anchor)}」</span>` : `<span class="pdf-note-anchor-pill is-para">Para ${fn.pi + 1}</span>`}
                 <span class="pdf-note-preview-text">${escapeHtml(fn.text)}</span>
               </div>
-              <button type="button" class="fn-del-btn" onclick="removePdfDraftNote(${fn.pi}, ${fn.ni})" title="Remove this note before importing">✕</button>
+              <button type="button" class="fn-del-btn" onclick="removePdfDraftNote(${fn.pi}, ${fn.ni})" title="Remove this note before importing">${UI_ICONS.close}</button>
             </div>
           `).join("")}
         </div>
@@ -2517,8 +2517,8 @@ function renderPdfExtractModalBody(statusMsg) {
   body.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
       <div style="display:inline-flex;gap:4px;background:var(--bg-subtle);padding:3px;border-radius:8px;border:1px solid var(--border);">
-        <button type="button" class="btn btn-sm ${!isKoten ? "active" : ""}" onclick="setPdfOcrEngine('ai')" ${aiState.pdfExtracting ? "disabled" : ""}>✦ AI Vision</button>
-        <button type="button" class="btn btn-sm ${isKoten ? "active" : ""}" onclick="setPdfOcrEngine('kotenocr')" ${aiState.pdfExtracting ? "disabled" : ""}>📜 NDL古典籍OCR-Lite (Offline)</button>
+        <button type="button" class="btn btn-sm ${!isKoten ? "active" : ""}" onclick="setPdfOcrEngine('ai')" ${aiState.pdfExtracting ? "disabled" : ""}>${UI_ICONS.ai} AI Vision</button>
+        <button type="button" class="btn btn-sm ${isKoten ? "active" : ""}" onclick="setPdfOcrEngine('kotenocr')" ${aiState.pdfExtracting ? "disabled" : ""}>${UI_ICONS.scan} NDL古典籍OCR-Lite (Offline)</button>
       </div>
       ${!isKoten && !aiState.pdfExtracting ? `<button type="button" class="btn btn-sm" onclick="openAiImportModal()" title="Let Claude, ChatGPT, Gemini or another AI extract the PDF, then paste its reply">No API key? Use an external AI…</button>` : ""}
       ${isKoten ? `<span class="ai-key-pill ${kotenReady ? "is-ok" : ""}" title="${escapeHtml((aiState.kotenOcrStatus && aiState.kotenOcrStatus.repoPath) || "")}">${kotenReady ? "Local CPU Ready" : "Not Found"}</span>` : ""}
@@ -2603,11 +2603,11 @@ function renderPdfExtractModalBody(statusMsg) {
       ` : ""}
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        ${aiState.pdfExtracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">■ Stop</button>` : ""}
-        ${(!aiState.pdfExtracting && aiState.pdfResumePage && aiState.pdfResumePage > 1 && aiState.pdfResumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="${isKoten ? `runPdfKotenOcrExtraction(${aiState.pdfResumePage})` : `runPdfAiExtraction(${aiState.pdfResumePage})`}">↻ Resume from p. ${aiState.pdfResumePage}</button>` : ""}
+        ${aiState.pdfExtracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+        ${(!aiState.pdfExtracting && aiState.pdfResumePage && aiState.pdfResumePage > 1 && aiState.pdfResumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="${isKoten ? `runPdfKotenOcrExtraction(${aiState.pdfResumePage})` : `runPdfAiExtraction(${aiState.pdfResumePage})`}">${UI_ICONS.refresh} Resume from p. ${aiState.pdfResumePage}</button>` : ""}
         ${isKoten
-          ? `<button type="button" class="btn active" onclick="runPdfKotenOcrExtraction()" ${aiState.pdfExtracting || !kotenReady ? "disabled" : ""}>${aiState.pdfExtracting ? "Running OCR…" : "📜 Run NDL古典籍OCR-Lite"}</button>`
-          : `<button type="button" class="btn active" onclick="runPdfAiExtraction()" ${aiState.pdfExtracting ? "disabled" : ""}>${aiState.pdfExtracting ? "Extracting…" : "✦ Extract with AI"}</button>`
+          ? `<button type="button" class="btn active" onclick="runPdfKotenOcrExtraction()" ${aiState.pdfExtracting || !kotenReady ? "disabled" : ""}>${aiState.pdfExtracting ? "Running OCR…" : `${UI_ICONS.scan} Run NDL古典籍OCR-Lite`}</button>`
+          : `<button type="button" class="btn active" onclick="runPdfAiExtraction()" ${aiState.pdfExtracting ? "disabled" : ""}>${aiState.pdfExtracting ? "Extracting…" : `${UI_ICONS.ai} Extract with AI`}</button>`
         }
       </div>
     ` : ""}
@@ -2652,7 +2652,7 @@ window.openPdfNotesImportModal = async function() {
   }
   const titleEl = document.getElementById("pdfNotesImportModalTitle");
   if (titleEl) {
-    titleEl.textContent = `✦ Import PDF Notes — ${(doc.title || "").split("—")[0].trim()}`;
+    titleEl.innerHTML = `${UI_ICONS.ai} Import PDF Notes — ${escapeHtml((doc.title || "").split("—")[0].trim())}`;
   }
   renderPdfNotesImportModalBody();
   modal.classList.add("open");
@@ -2994,7 +2994,7 @@ function renderPdfNotesImportModalBody(statusMsg) {
                 ${fn.anchor ? `<span class="pdf-note-anchor-pill">「${escapeHtml(fn.anchor)}」</span>` : ""}
                 <span class="pdf-note-preview-text">${escapeHtml(fn.text)}</span>
               </div>
-              <button type="button" class="fn-del-btn" onclick="removePdfNotesImportDraftItem(${idx})" title="Remove this note before importing">✕</button>
+              <button type="button" class="fn-del-btn" onclick="removePdfNotesImportDraftItem(${idx})" title="Remove this note before importing">${UI_ICONS.close}</button>
             </div>
           `).join("")}
         </div>
@@ -3050,10 +3050,10 @@ function renderPdfNotesImportModalBody(statusMsg) {
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        ${pdfNotesState.extracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfNotesExtraction()">■ Stop</button>` : ""}
-        ${(!pdfNotesState.extracting && pdfNotesState.resumePage && pdfNotesState.resumePage > 1 && pdfNotesState.resumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="runPdfNotesAiExtraction(${pdfNotesState.resumePage})">↻ Resume from p. ${pdfNotesState.resumePage}</button>` : ""}
+        ${pdfNotesState.extracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfNotesExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+        ${(!pdfNotesState.extracting && pdfNotesState.resumePage && pdfNotesState.resumePage > 1 && pdfNotesState.resumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="runPdfNotesAiExtraction(${pdfNotesState.resumePage})">${UI_ICONS.refresh} Resume from p. ${pdfNotesState.resumePage}</button>` : ""}
         <button type="button" class="btn active" onclick="runPdfNotesAiExtraction()" ${pdfNotesState.extracting ? "disabled" : ""}>
-          ${pdfNotesState.extracting ? "Extracting Notes…" : "✦ Extract &amp; Map Notes"}
+          ${pdfNotesState.extracting ? "Extracting Notes…" : `${UI_ICONS.ai} Extract &amp; Map Notes`}
         </button>
       </div>
     ` : ""}
@@ -3084,7 +3084,7 @@ function renderAiAgentHeaderControls() {
       </select>
       <div class="ai-model-combo" id="aiAgentModelCombo">
         <input type="text" id="aiAgentModelInput" class="ai-model-input" value="${escapeHtml(prov.selectedModel || "")}" placeholder="Model ID" onfocus="openAiModelPicker('agent', '${safeProvId}', event)" oninput="filterAiModelPicker('agent', '${safeProvId}', this.value)" onchange="onChangeAiModel('${safeProvId}', this.value)" title="Choose a model or type any model ID">
-        <button type="button" class="ai-model-chevron" onclick="toggleAiModelPicker('agent', '${safeProvId}', event)" title="Show available models">▾</button>
+        <button type="button" class="ai-model-chevron" onclick="toggleAiModelPicker('agent', '${safeProvId}', event)" title="Show available models">${UI_ICONS.chevDown}</button>
       </div>
     </div>
     <div class="ai-prov-subrow">
@@ -3117,7 +3117,7 @@ function renderAiAgentTranscript() {
   if (!aiState.messages.length) {
     body.innerHTML = `
       <div class="ai-empty-welcome">
-        <div class="ai-welcome-title">✦ Workbench AI Scholar</div>
+        <div class="ai-welcome-title">${UI_ICONS.ai} Workbench AI Scholar</div>
         <div class="ai-welcome-sub">Aware of your texts, 書き下し &amp; English spans, philological markup, and local MDict dictionaries.</div>
         <div class="ai-starter-chips">
           <button type="button" class="ai-chip-btn" onclick="sendAiQuickPrompt('Read the active document and use map_layer_spans to map the existing 書き下し text in each paragraph to its corresponding 原文 sentences without modifying the text or notes.')">Map existing 書き下し to 原文</button>
@@ -3145,10 +3145,10 @@ function renderAiAgentTranscript() {
       const cp = aiState.runCheckpoints[m.runId];
       if (cp.edits.length > 0) {
         runCheckpointHtml = cp.reverted
-          ? `<div class="ai-msg-runbar is-reverted"><span>↺ Reverted all ${cp.edits.length} change(s) from this run</span></div>`
+          ? `<div class="ai-msg-runbar is-reverted"><span>${UI_ICONS.undo} Reverted all ${cp.edits.length} change(s) from this run</span></div>`
           : `<div class="ai-msg-runbar">
-               <span>✦ ${cp.edits.length} ${cp.edits.length === 1 ? "edit" : "edits"} applied</span>
-               <button type="button" class="ai-msg-revert-btn" onclick="undoAiRunChanges('${escapeHtml(cp.id)}')">↶ Undo Run</button>
+               <span>${UI_ICONS.ai} ${cp.edits.length} ${cp.edits.length === 1 ? "edit" : "edits"} applied</span>
+               <button type="button" class="ai-msg-revert-btn" onclick="undoAiRunChanges('${escapeHtml(cp.id)}')">${UI_ICONS.undo} Undo Run</button>
              </div>`;
       }
     }
@@ -3209,12 +3209,12 @@ function buildAiSettingsSectionHtml() {
           ${leftInputHtml}
           <div class="ai-model-combo" id="ai_model_combo_${escapeHtml(p.id)}">
             <input type="text" id="ai_model_inp_${escapeHtml(p.id)}" class="ai-settings-model-inp" value="${escapeHtml(p.selectedModel || "")}" placeholder="Model ID" onfocus="openAiModelPicker('settings', '${safeId}', event)" oninput="filterAiModelPicker('settings', '${safeId}', this.value)">
-            <button type="button" class="ai-model-chevron" onclick="toggleAiModelPicker('settings', '${safeId}', event)" title="Show available models">▾</button>
+            <button type="button" class="ai-model-chevron" onclick="toggleAiModelPicker('settings', '${safeId}', event)" title="Show available models">${UI_ICONS.chevDown}</button>
           </div>
           <div style="display:inline-flex;gap:4px;">
             <button type="button" class="btn btn-sm active" onclick="saveAiProviderKeyFromSettings('${safeId}')">Save</button>
             <button type="button" class="btn btn-sm ai-fetch-models-btn" onclick="fetchLiveModelsForProvider('${safeId}', this)" title="Fetch available models">Models</button>
-            ${(!isLocalCli && p.hasKey) ? `<button type="button" class="btn btn-sm" onclick="clearAiProviderKeyFromSettings('${safeId}')" title="Remove key from Keychain">✕</button>` : ""}
+            ${(!isLocalCli && p.hasKey) ? `<button type="button" class="btn btn-sm" onclick="clearAiProviderKeyFromSettings('${safeId}')" title="Remove key from Keychain">${UI_ICONS.close}</button>` : ""}
           </div>
         </div>
       </div>

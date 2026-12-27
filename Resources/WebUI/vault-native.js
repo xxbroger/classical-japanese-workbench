@@ -672,7 +672,7 @@
       const el = showOverlay(`
         <div class="vault-icon">${VAULT_ICON}</div>
         <div class="vault-title">Can't find your library vault</div>
-        <div class="vault-name">📁 ${escHtml(info.name)}</div>
+        <div class="vault-name"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.8C13.46 4.6 14 5.14 14 5.8V11.8C14 12.46 13.46 13 12.8 13H3.2C2.54 13 2 12.46 2 11.8V4.2Z"/></svg> ${escHtml(info.name)}</div>
         <div class="vault-sub">It was at <code>${escHtml(info.path)}</code>. If you moved or renamed the folder, locate it. If it's on an external drive or in a cloud folder that isn't available yet, connect it and click Try Again.</div>
         <button type="button" class="vault-btn vault-btn-primary" data-act="retry">Try Again</button>
         <div class="vault-alt">

@@ -1027,7 +1027,7 @@ function renderDictionaryPanel(loadingMsg) {
     const dictRows = dictState.dictionaries.length
       ? dictState.dictionaries.map((d, idx) => `
           <div class="dict-mgr-row ${d.enabled ? "" : "is-disabled"}" data-dict-sort-id="${escapeHtml(d.id)}">
-            <span class="dict-drag-handle" title="Drag to reorder" aria-hidden="true">⠿</span>
+            <span class="dict-drag-handle" title="Drag to reorder" aria-hidden="true">${UI_ICONS.grip}</span>
             <label class="dict-mgr-check">
               <input type="checkbox" ${d.enabled ? "checked" : ""} onchange="dictToggleEnabledAction('${escapeHtml(d.id)}', this.checked)">
               ${d.iconUrl ? `<img class="dict-mgr-icon" src="${escapeHtml(d.iconUrl)}" alt="">` : `<span class="dict-mgr-icon-fallback">辞</span>`}
@@ -1037,8 +1037,8 @@ function renderDictionaryPanel(loadingMsg) {
               </span>
             </label>
             <div class="dict-mgr-actions">
-              <button type="button" class="btn btn-sm" ${idx === 0 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', -1)" title="Move up">↑</button>
-              <button type="button" class="btn btn-sm" ${idx === dictState.dictionaries.length - 1 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', 1)" title="Move down">↓</button>
+              <button type="button" class="btn btn-sm" ${idx === 0 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', -1)" title="Move up">${UI_ICONS.arrowUp}</button>
+              <button type="button" class="btn btn-sm" ${idx === dictState.dictionaries.length - 1 ? "disabled" : ""} onclick="dictMoveAction('${escapeHtml(d.id)}', 1)" title="Move down">${UI_ICONS.arrowDown}</button>
             </div>
           </div>
         `).join("")
@@ -1048,7 +1048,7 @@ function renderDictionaryPanel(loadingMsg) {
       <div class="dict-mgr-wrap">
         <div class="dict-mgr-toolbar">
           <button type="button" class="btn active" onclick="dictAddFolderAction()">+ Add Dictionary Folder…</button>
-          <button type="button" class="btn" onclick="dictReloadAction()">↻ Rescan</button>
+          <button type="button" class="btn" onclick="dictReloadAction()">${UI_ICONS.refresh} Rescan</button>
           <span class="dict-mgr-note">Strictly read-only — source dictionary files are never modified.</span>
         </div>
         <div class="dict-mgr-section-label">Linked Folders</div>
@@ -1067,7 +1067,7 @@ function renderDictionaryPanel(loadingMsg) {
 
   body.innerHTML = `
     <div class="dict-panel-searchbar">
-      <button type="button" class="btn btn-sm" ${canBack ? "" : "disabled"} onclick="panelDictStepHistory(-1)" title="Back">←</button>
+      <button type="button" class="btn btn-sm" ${canBack ? "" : "disabled"} onclick="panelDictStepHistory(-1)" title="Back">${UI_ICONS.arrowLeft}</button>
       <button type="button" class="btn btn-sm" ${canFwd ? "" : "disabled"} onclick="panelDictStepHistory(1)" title="Forward">→</button>
       <div class="dict-search-input-wrap">
         <input type="text" id="dictPanelSearchInput" class="dict-search-input" value="${escapeHtml(dictState.panelQuery || "")}" placeholder="Search ${enabledCount} dictionaries…" oninput="onDictPanelSearchInput(this.value)" onkeydown="if(event.key==='Enter'){performPanelDictLookup(this.value);}">

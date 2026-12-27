@@ -69,10 +69,10 @@
         <input type="text" id="topbarSearchInput" class="topbar-search-input" placeholder="Search text… (⌘F)" autocomplete="off" spellcheck="false" oninput="onTopbarSearchInput(this.value)" onkeydown="onTopbarSearchKeydown(event)">
         <span class="topbar-search-meta" id="topbarSearchMeta"></span>
         <div class="topbar-search-nav" id="topbarSearchNav" style="display:none;">
-          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(-1)" title="Previous match (⇧↵)">‹</button>
-          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(1)" title="Next match (↵)">›</button>
+          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(-1)" title="Previous match (⇧↵)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.75L5.75 8L10 12.25"/></svg></button>
+          <button type="button" class="topbar-search-nav-btn" onclick="stepSearchHit(1)" title="Next match (↵)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75L10.25 8L6 12.25"/></svg></button>
         </div>
-        <button type="button" class="topbar-search-clear" id="topbarSearchClearBtn" style="display:none;" onclick="clearTopbarSearch()" title="Clear search (Esc)">✕</button>
+        <button type="button" class="topbar-search-clear" id="topbarSearchClearBtn" style="display:none;" onclick="clearTopbarSearch()" title="Clear search (Esc)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
         <div class="topbar-search-scope" role="group" aria-label="Search scope">
           <button type="button" id="searchScopeDocBtn" class="active" onclick="setSearchScope('doc')" title="Search current text">Text</button>
           <button type="button" id="searchScopeLibBtn" onclick="setSearchScope('library')" title="Search entire library">Library</button>
@@ -235,9 +235,9 @@
             <span id="cwTitleText">Sentence Editor</span>
             <button type="button" class="cw-btn active" onclick="addFootnoteForActiveSentence()" title="Add a numbered footnote to the Editorial Notes panel">+ Note</button>
             <span class="cw-nav">
-              <button type="button" class="cw-btn" id="cwPrevBtn" onclick="stepCompanionSentence(-1)" title="Previous sentence (⌥⌘↑)">‹ Prev</button>
+              <button type="button" class="cw-btn" id="cwPrevBtn" onclick="stepCompanionSentence(-1)" title="Previous sentence (⌥⌘↑)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.75L5.75 8L10 12.25"/></svg> Prev</button>
               <span class="cw-pos" id="cwPosLabel"></span>
-              <button type="button" class="cw-btn" id="cwNextBtn" onclick="stepCompanionSentence(1)" title="Next sentence (⌥⌘↓)">Next ›</button>
+              <button type="button" class="cw-btn" id="cwNextBtn" onclick="stepCompanionSentence(1)" title="Next sentence (⌥⌘↓)">Next <svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75L10.25 8L6 12.25"/></svg></button>
             </span>
           </div>
           <div class="cw-controls">
@@ -247,10 +247,10 @@
             <button type="button" class="cw-btn active" id="winMode_float" onclick="setWindowMode('float')" title="Floating draggable window">Float</button>
             <button type="button" class="cw-btn" id="winMode_bottom" onclick="setWindowMode('bottom')" title="Dock at bottom">Bottom</button>
             <button type="button" class="cw-btn" id="winMode_left" onclick="setWindowMode('left')" title="Dock on left">Left</button>
-            <button type="button" class="cw-btn cw-popout-btn" id="winMode_window" onclick="setWindowMode('window')" title="Open the editor in its own window (put it beside the text, or on another screen)">⧉ Window</button>
+            <button type="button" class="cw-btn cw-popout-btn" id="winMode_window" onclick="setWindowMode('window')" title="Open the editor in its own window (put it beside the text, or on another screen)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.75H13.25V6.5M13.25 2.75L8 8"/><path d="M6.5 4H3.75C3.2 4 2.75 4.45 2.75 5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H11C11.55 13.25 12 12.8 12 12.25V9.5"/></svg> Window</button>
             <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('bottom')" title="Put the editor back into the main window, below the text">Dock Bottom</button>
             <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('left')" title="Put the editor back into the main window, left of the text">Dock Left</button>
-            <button type="button" class="cw-btn cw-close-btn" onclick="closeCompanionWindow()" title="Close window (Esc)">✕</button>
+            <button type="button" class="cw-btn cw-close-btn" onclick="closeCompanionWindow()" title="Close window (Esc)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
           </div>
         </div>
         <div class="cw-body" id="cwBody"></div>
@@ -331,7 +331,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <span id="rawModalTitle">Edit Raw Text</span>
-      <button type="button" class="cw-btn" onclick="closeRawTextModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeRawTextModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="rawModalBody"></div>
   </div>
@@ -342,7 +342,7 @@
   <div class="modal-card" style="width:min(680px,95vw);">
     <div class="modal-head">
       <span>New Text</span>
-      <button type="button" class="cw-btn" onclick="closeNewDocModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeNewDocModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="newDocModalBody"></div>
   </div>
@@ -353,7 +353,7 @@
   <div class="modal-card" style="width:min(460px,94vw);">
     <div class="modal-head">
       <span id="folderModalTitle">New Folder</span>
-      <button type="button" class="cw-btn" onclick="closeFolderModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeFolderModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="folderModalBody"></div>
   </div>
@@ -364,7 +364,7 @@
   <div class="modal-card" style="width:min(620px,95vw);">
     <div class="modal-head">
       <span id="editDocInfoTitle">Edit Text Info</span>
-      <button type="button" class="cw-btn" onclick="closeEditDocInfoModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeEditDocInfoModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="editDocInfoBody"></div>
   </div>
@@ -378,7 +378,7 @@
   <div class="modal-card" style="width:min(660px,95vw);max-height:86vh;display:flex;flex-direction:column;">
     <div class="modal-head">
       <span>Settings</span>
-      <button type="button" class="cw-btn" onclick="closeSettingsModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeSettingsModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="settingsModalBody" style="overflow-y:auto;"></div>
   </div>
@@ -388,8 +388,8 @@
 <div class="modal-backdrop" id="aiEditConfirmModal" style="z-index:540;">
   <div class="modal-card" style="width:min(640px,95vw);">
     <div class="modal-head">
-      <span>✦ Confirm AI Text Edit</span>
-      <button type="button" class="cw-btn" onclick="resolveAiEditConfirmation('cancel')">✕</button>
+      <span><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg> Confirm AI Text Edit</span>
+      <button type="button" class="cw-btn" onclick="resolveAiEditConfirmation('cancel')"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="aiEditConfirmBody"></div>
   </div>
@@ -399,8 +399,8 @@
 <div class="modal-backdrop" id="pdfExtractModal" onclick="if(event.target===this) closePdfExtractModal();">
   <div class="modal-card" style="width:min(700px,95vw);max-height:88vh;display:flex;flex-direction:column;">
     <div class="modal-head">
-      <span>✦ Extract Classical Japanese from PDF</span>
-      <button type="button" class="cw-btn" onclick="closePdfExtractModal()">✕</button>
+      <span><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg> Extract Classical Japanese from PDF</span>
+      <button type="button" class="cw-btn" onclick="closePdfExtractModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="pdfExtractModalBody" style="overflow-y:auto;"></div>
   </div>
@@ -411,7 +411,7 @@
   <div class="modal-card" style="width:min(760px,95vw);max-height:90vh;">
     <div class="modal-head">
       <span>Extract and Import with External AI</span>
-      <button type="button" class="cw-btn" onclick="closeAiImportModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeAiImportModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="aiImportModalBody"></div>
   </div>
@@ -421,8 +421,8 @@
 <div class="modal-backdrop" id="pdfNotesImportModal" onclick="if(event.target===this) closePdfNotesImportModal();">
   <div class="modal-card" style="width:min(720px,95vw);max-height:88vh;display:flex;flex-direction:column;">
     <div class="modal-head">
-      <span id="pdfNotesImportModalTitle">✦ Import Editorial Notes from PDF</span>
-      <button type="button" class="cw-btn" onclick="closePdfNotesImportModal()">✕</button>
+      <span id="pdfNotesImportModalTitle"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg> Import Editorial Notes from PDF</span>
+      <button type="button" class="cw-btn" onclick="closePdfNotesImportModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="pdfNotesImportModalBody" style="overflow-y:auto;"></div>
   </div>
@@ -433,7 +433,7 @@
   <div class="modal-card" style="width:min(460px,94vw);">
     <div class="modal-head">
       <span id="docxExportModalTitle">Export Word Document (.docx)</span>
-      <button type="button" class="cw-btn" onclick="closeDocxExportModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeDocxExportModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="docxExportModalBody"></div>
   </div>
@@ -450,11 +450,11 @@
   <div class="dict-resize-handle is-se" data-resize="se" aria-hidden="true"></div>
   <div class="dict-resize-handle is-sw" data-resize="sw" aria-hidden="true"></div>
   <div class="dict-quick-header" id="dictQuickHeader">
-    <button type="button" class="cw-btn" id="dictQuickBackBtn" onclick="quickDictStepHistory(-1)" title="Back" disabled>←</button>
+    <button type="button" class="cw-btn" id="dictQuickBackBtn" onclick="quickDictStepHistory(-1)" title="Back" disabled><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8L7 12"/></svg></button>
     <button type="button" class="cw-btn" id="dictQuickFwdBtn" onclick="quickDictStepHistory(1)" title="Forward" disabled>→</button>
     <input type="text" id="dictQuickInput" class="dict-quick-input" placeholder="Quick lookup…" onkeydown="if(event.key==='Enter'){performQuickDictLookup(this.value, null);}">
     <button type="button" class="cw-btn" id="dictQuickDockBtn" onclick="dockDictionary()" title="Put back in the right sidebar"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
-    <button type="button" class="cw-btn" onclick="closeQuickDictPopover()" title="Close (Esc)">✕</button>
+    <button type="button" class="cw-btn" onclick="closeQuickDictPopover()" title="Close (Esc)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
   </div>
   <div class="dict-quick-tabs" id="dictQuickTabs"></div>
   <div class="dict-quick-body" id="dictQuickBody"></div>
@@ -473,7 +473,7 @@
   <div class="modal-card" style="width:min(740px,95vw);max-height:88vh;display:flex;flex-direction:column;">
     <div class="modal-head">
       <span id="manageSourcesModalTitle">Attachments</span>
-      <button type="button" class="cw-btn" onclick="closeManageSourcesModal()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeManageSourcesModal()"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
     </div>
     <div class="modal-body" id="manageSourcesModalBody" style="overflow-y:auto;"></div>
   </div>

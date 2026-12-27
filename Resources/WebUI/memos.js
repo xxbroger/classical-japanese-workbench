@@ -362,7 +362,7 @@ function renderMemoStage(force) {
   memoView.dirty = false;
   stage.innerHTML = `
     <div class="memo-head">
-      ${memoView.full ? `<button type="button" class="tb-btn tb-ghost-action" onclick="closeMemo()" title="Back to the text">← <span class="memo-back-title">${escapeHtml((doc.title || doc.id).split("—")[0].trim())}</span></button>` : ""}
+      ${memoView.full ? `<button type="button" class="tb-btn tb-ghost-action" onclick="closeMemo()" title="Back to the text">${UI_ICONS.arrowLeft} <span class="memo-back-title">${escapeHtml((doc.title || doc.id).split("—")[0].trim())}</span></button>` : ""}
       <span class="memo-status" id="memoStatus"></span>
       ${isScribe ? `<button type="button" class="tb-btn tb-ghost-action" onclick="deleteMemo('${ltJs(doc.id)}', '${ltJs(memo.id)}')">Delete</button>` : ""}
       ${memoView.full ? "" : memoHeadButton("toggleMemoDockSide()", `Move to the ${memoView.dockSide === "left" ? "right" : "left"} of the text`, memoView.dockSide === "left"

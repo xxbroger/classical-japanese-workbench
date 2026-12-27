@@ -375,7 +375,7 @@ function setUnsavedErrorBanner(errMsg) {
     el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:260;background:#991b1b;color:#fff;padding:8px 14px;border-radius:8px;font-size:12.5px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,0.25);display:flex;align-items:center;gap:10px;";
     document.body.appendChild(el);
   }
-  el.innerHTML = `<span>⚠ Not saved: ${escapeHtml(errMsg)}</span><button type="button" style="border:1px solid rgba(255,255,255,0.45);background:transparent;color:#fff;border-radius:5px;padding:2px 8px;cursor:pointer;font-size:11.5px;" onclick="persistStateNow()">Retry</button>`;
+  el.innerHTML = `<span>${UI_ICONS.warning} Not saved: ${escapeHtml(errMsg)}</span><button type="button" style="border:1px solid rgba(255,255,255,0.45);background:transparent;color:#fff;border-radius:5px;padding:2px 8px;cursor:pointer;font-size:11.5px;" onclick="persistStateNow()">Retry</button>`;
 }
 
 function persistStateNow() {
@@ -1221,7 +1221,7 @@ function buildEnglishProductPaneHtml(doc, fnMap, hlFnMap) {
         <span style="display:inline-flex;align-items:center;gap:2px;">
           <button type="button" class="tb-btn tb-icon-only" style="width:24px;height:24px;font-size:11px;" onclick="adjustEnFontSize(-1.5)" title="Decrease English text size">A−</button>
           <button type="button" class="tb-btn tb-icon-only" style="width:24px;height:24px;font-size:11px;" onclick="adjustEnFontSize(1.5)" title="Increase English text size">A+</button>
-          <button type="button" class="tb-btn tb-icon-only" style="width:24px;height:24px;font-size:12px;" onclick="toggleEnglishProductPane()" title="Hide English pane">✕</button>
+          <button type="button" class="tb-btn tb-icon-only" style="width:24px;height:24px;font-size:12px;" onclick="toggleEnglishProductPane()" title="Hide English pane">${UI_ICONS.close}</button>
         </span>
       </div>
       <div class="english-product-body">${enBlocks}</div>
@@ -1473,6 +1473,43 @@ function loadLibraryTreePrefs(p) {
 }
 
 // ---- Icons -----------------------------------------------------------------
+// Line icons that stand where a text glyph or an emoji used to (close, sparkle, check…).
+// Same 16-unit grid and 1.5 stroke as the other interface icons; .ui-glyph sizes them for a text label.
+// index.html holds copies of the ones it needs as plain markup.
+const UI_ICONS = {
+  close: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg>',
+  ai: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8L9.45 6.05L13.7 7.5L9.45 8.95L8 13.2L6.55 8.95L2.3 7.5L6.55 6.05L8 1.8Z"/><path d="M12.8 1.8V4.2M11.6 3H14"/></svg>',
+  check: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 8.5L6.5 11.5L12.75 4.75"/></svg>',
+  refresh: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8A5 5 0 1 1 11.5 4.4"/><path d="M11.8 1.9V4.7H9"/></svg>',
+  rotate: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 9.25A4.75 4.75 0 1 1 10.6 5.45"/><path d="M10.9 2.6V5.6H7.9"/></svg>',
+  search: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L13.8 13.8"/></svg>',
+  scan: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H5"/><path d="M11 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V5"/><path d="M13.5 11V12.5C13.5 13.05 13.05 13.5 12.5 13.5H11"/><path d="M5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V11"/><path d="M5.25 6.5H10.75M5.25 9.5H9"/></svg>',
+  edit: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.9L13.1 5.4L5.6 12.9L2.75 13.25L3.1 10.4L10.6 2.9Z"/><path d="M9.2 4.3L11.7 6.8"/></svg>',
+  download: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5V10M4.75 7L8 10.25L11.25 7"/><path d="M3 13.25H13"/></svg>',
+  popout: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.75H13.25V6.5M13.25 2.75L8 8"/><path d="M6.5 4H3.75C3.2 4 2.75 4.45 2.75 5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H11C11.55 13.25 12 12.8 12 12.25V9.5"/></svg>',
+  external: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75H12.25V10M12.25 3.75L3.75 12.25"/></svg>',
+  warning: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4L14.2 13H1.8L8 2.4Z"/><path d="M8 6.5V9.4M8 11.3V11.35"/></svg>',
+  trash: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 4.25H13.25M6 4.25V2.75H10V4.25"/><path d="M4 4.25L4.6 12.5C4.64 13.06 5.1 13.5 5.67 13.5H10.33C10.9 13.5 11.36 13.06 11.4 12.5L12 4.25"/><path d="M6.75 7V10.75M9.25 7V10.75"/></svg>',
+  folder: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2C2 3.54 2.54 3 3.2 3H6.1L7.5 4.6H12.8C13.46 4.6 14 5.14 14 5.8V11.8C14 12.46 13.46 13 12.8 13H3.2C2.54 13 2 12.46 2 11.8V4.2Z"/></svg>',
+  link: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 9.1C7.8 10 9.2 10 10.1 9.1L12.6 6.6C13.5 5.7 13.5 4.3 12.6 3.4C11.7 2.5 10.3 2.5 9.4 3.4L8.6 4.2"/><path d="M9.1 6.9C8.2 6 6.8 6 5.9 6.9L3.4 9.4C2.5 10.3 2.5 11.7 3.4 12.6C4.3 13.5 5.7 13.5 6.6 12.6L7.4 11.8"/></svg>',
+  fit: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.75H13.25V6.5M13.25 2.75L9.25 6.75"/><path d="M6.5 13.25H2.75V9.5M2.75 13.25L6.75 9.25"/></svg>',
+  bolt: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.75L3.5 9H7.75L7 14.25L12.5 7H8.25L9 1.75Z"/></svg>',
+  stop: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.4" fill="currentColor" stroke="none"/></svg>',
+  undo: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.25L2.5 7.25L5.5 10.25"/><path d="M3 7.25H9.75C11.82 7.25 13.5 8.93 13.5 11C13.5 11.4 13.44 11.78 13.32 12.14"/></svg>',
+  joinLines: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 3.5V7.25C12.5 8.35 11.6 9.25 10.5 9.25H3.5M6.25 6.5L3.5 9.25L6.25 12"/></svg>',
+  eraser: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.4 3.1L13 6.7C13.4 7.1 13.4 7.7 13 8.1L8.4 12.7C7.7 13.4 6.5 13.4 5.8 12.7L3 9.9C2.6 9.5 2.6 8.9 3 8.5L8 3.1C8.4 2.7 9 2.7 9.4 3.1Z"/><path d="M5.6 6L10.2 10.6M7.2 13.25H13.25"/></svg>',
+  gear: '<svg class="ui-icon ui-glyph" viewBox="0 0 24 24" style="stroke-width:2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  dockLeft: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M6.25 2.5V13.5"/><rect x="3.2" y="4.2" width="1.7" height="7.6" rx="0.6" fill="currentColor" stroke="none"/></svg>',
+  dockRight: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><path d="M9.75 2.5V13.5"/><rect x="11.1" y="4.2" width="1.7" height="7.6" rx="0.6" fill="currentColor" stroke="none"/></svg>',
+  chevLeft: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.75L5.75 8L10 12.25"/></svg>',
+  chevRight: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75L10.25 8L6 12.25"/></svg>',
+  chevDown: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.75 6L8 10.25L12.25 6"/></svg>',
+  arrowLeft: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8L7 12"/></svg>',
+  arrowUp: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7L8 3L12 7"/></svg>',
+  arrowDown: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3V13M4 9L8 13L12 9"/></svg>',
+  grip: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="4" r="1.05" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1.05" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1.05" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1.05" fill="currentColor" stroke="none"/></svg>'
+};
+
 const LT_ICONS = {
   chevron: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.75L10.25 8L6 12.25"/></svg>`,
   library: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.75" width="3" height="10.5" rx="0.8"/><rect x="6.25" y="2.75" width="3" height="10.5" rx="0.8"/><path d="M10.6 3.55L12.95 2.95L15.05 12.55L12.7 13.15Z"/><line x1="2" y1="5.5" x2="5" y2="5.5"/><line x1="6.25" y1="5.5" x2="9.25" y2="5.5"/></svg>`,
@@ -3731,7 +3768,7 @@ function renderCwLayerToggles(doc) {
   el.innerHTML = avail.map(k => {
     const on = visible.has(k);
     const onlyOne = on && visible.size === 1;
-    return `<button type="button" class="cw-layer-chip ${on ? "on" : ""}" ${onlyOne ? "disabled" : ""} onclick="toggleCwLayer('${k}')" title="${onlyOne ? "At least one layer stays visible" : `${on ? "Hide" : "Show"} the ${CW_LAYER_LABELS[k]} layer for this text`}">${on ? "✓ " : ""}${CW_LAYER_LABELS[k]}</button>`;
+    return `<button type="button" class="cw-layer-chip ${on ? "on" : ""}" ${onlyOne ? "disabled" : ""} onclick="toggleCwLayer('${k}')" title="${onlyOne ? "At least one layer stays visible" : `${on ? "Hide" : "Show"} the ${CW_LAYER_LABELS[k]} layer for this text`}">${on ? UI_ICONS.check : ""}${CW_LAYER_LABELS[k]}</button>`;
   }).join("");
 }
 
@@ -4181,7 +4218,7 @@ function renderPrimarySentenceCard(doc, para, units, idx) {
             <button type="button" class="markup-btn" onclick="wrapPrimaryMarkup('${taId}', '${para.id}', ${idx}, 'warichu')">+割注</button>
           </span>
           <span class="markup-group">
-            <button type="button" class="markup-btn danku-pending" id="${applyBtnId}" style="display:none;" onclick="applyPrimarySentenceEdit('${taId}', '${para.id}', ${idx})">⚡ Apply</button>
+            <button type="button" class="markup-btn danku-pending" id="${applyBtnId}" style="display:none;" onclick="applyPrimarySentenceEdit('${taId}', '${para.id}', ${idx})">${UI_ICONS.bolt} Apply</button>
           </span>
         </div>
         <textarea
@@ -4251,7 +4288,7 @@ function renderOptionalKakikudashiCard(doc, para, idx, sentMeta) {
     <div class="layer-card">
       <div class="layer-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <span>書き下し Kakikudashi</span>
-        ${isScribe ? `<button type="button" class="btn btn-sm" id="cwAiKkBtn" onclick="aiDraftForActiveSentence('kakikudashi')" title="Generate 書き下し for this sentence with AI">✦ AI Draft</button>` : ""}
+        ${isScribe ? `<button type="button" class="btn btn-sm" id="cwAiKkBtn" onclick="aiDraftForActiveSentence('kakikudashi')" title="Generate 書き下し for this sentence with AI">${UI_ICONS.ai} AI Draft</button>` : ""}
       </div>
       <div class="cw-tategaki-preview" id="${previewId}">${assignedText ? renderJapaneseRich(assignedText, `cw_kk_${para.id}_${idx}`) : `<span style="color:var(--ink-tertiary);font-size:13px;">（未紐付・未入力）</span>`}</div>
       ${editorHtml}
@@ -4266,12 +4303,12 @@ function renderOptionalKakikudashiCard(doc, para, idx, sentMeta) {
             <span>Highlight passage in full 書き下し to map here:</span>
             <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
               ${isScribe ? `
-                <button type="button" class="btn btn-sm amber" id="assignKkSelBtn" onclick="assignSelectedSpan('kakikudashi', false)" disabled>🔗 Map Selection</button>
+                <button type="button" class="btn btn-sm amber" id="assignKkSelBtn" onclick="assignSelectedSpan('kakikudashi', false)" disabled>${UI_ICONS.link} Map Selection</button>
                 <button type="button" class="btn btn-sm" id="appendKkSelBtn" onclick="assignSelectedSpan('kakikudashi', true)" disabled title="Append discontinuous span">+ Span</button>
-                ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'kakikudashi')">✕ Unlink</button>` : ""}
-                <button type="button" class="btn btn-sm ${showFullKkParaEditor ? 'active' : ''}" onclick="toggleFullKkParaEditor()">✎ Full Para</button>
+                ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'kakikudashi')">${UI_ICONS.close} Unlink</button>` : ""}
+                <button type="button" class="btn btn-sm ${showFullKkParaEditor ? 'active' : ''}" onclick="toggleFullKkParaEditor()">${UI_ICONS.edit} Full Para</button>
               ` : ""}
-              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('kakikudashi')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">⤢ Fit</button>
+              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('kakikudashi')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">${UI_ICONS.fit} Fit</button>
             </span>
           </div>
           <div class="en-mapper-box jp-mapper" id="kkMapperBox" data-size-key="kkMapperHeight"${cwBoxHeightStyle("kkMapperHeight", CW_MAPPER_DEFAULT_HEIGHT)} data-total-len="${kkFull.length}">${renderParagraphSpanMapperBox(para, idx, "kakikudashi")}</div>
@@ -4317,7 +4354,7 @@ function renderEnglishProductCard(doc, para, idx, sentMeta) {
     <div class="layer-card is-product-card">
       <div class="layer-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <span>English Translation</span>
-        ${isScribe ? `<button type="button" class="btn btn-sm" id="cwAiEnBtn" onclick="aiDraftForActiveSentence('english')" title="Draft English translation for this sentence with AI">✦ AI Draft</button>` : ""}
+        ${isScribe ? `<button type="button" class="btn btn-sm" id="cwAiEnBtn" onclick="aiDraftForActiveSentence('english')" title="Draft English translation for this sentence with AI">${UI_ICONS.ai} AI Draft</button>` : ""}
       </div>
       ${mainEditorHtml}
       <div>
@@ -4331,12 +4368,12 @@ function renderEnglishProductCard(doc, para, idx, sentMeta) {
             <span>Highlight words in paragraph to map here:</span>
             <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
               ${isScribe ? `
-                <button type="button" class="btn btn-sm amber" id="assignEnSelBtn" onclick="assignSelectedSpan('english', false)" disabled>🔗 Map Selection</button>
+                <button type="button" class="btn btn-sm amber" id="assignEnSelBtn" onclick="assignSelectedSpan('english', false)" disabled>${UI_ICONS.link} Map Selection</button>
                 <button type="button" class="btn btn-sm" id="appendEnSelBtn" onclick="assignSelectedSpan('english', true)" disabled title="Append discontinuous clause">+ Span</button>
-                ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'english')">✕ Unlink</button>` : ""}
-                <button type="button" class="btn btn-sm ${showFullEnParaEditor ? 'active' : ''}" onclick="toggleFullEnParaEditor()">✎ Full Para</button>
+                ${ranges.length > 0 ? `<button type="button" class="btn btn-sm" onclick="clearSpanAssignment('${para.id}', ${idx}, 'english')">${UI_ICONS.close} Unlink</button>` : ""}
+                <button type="button" class="btn btn-sm ${showFullEnParaEditor ? 'active' : ''}" onclick="toggleFullEnParaEditor()">${UI_ICONS.edit} Full Para</button>
               ` : ""}
-              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('english')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">⤢ Fit</button>
+              <button type="button" class="btn btn-sm" onclick="fitSpanMapperHeight('english')" title="Show the whole paragraph (click again to shrink). You can also drag the box's bottom edge — the size is remembered.">${UI_ICONS.fit} Fit</button>
             </span>
           </div>
           <div class="en-mapper-box" id="enMapperBox" data-size-key="enMapperHeight"${cwBoxHeightStyle("enMapperHeight", CW_MAPPER_DEFAULT_HEIGHT)} data-total-len="${en.length}">${renderParagraphSpanMapperBox(para, idx, "english")}</div>
@@ -4471,11 +4508,11 @@ function onPrimarySentenceInput(taId, previewId, applyBtnId, paraId, idx) {
   if (applyBtn) {
     applyBtn.style.display = willChangeSegmentation ? "inline-block" : "none";
     if (willChangeSegmentation) {
-      applyBtn.textContent = unbalanced
+      applyBtn.innerHTML = unbalanced
         ? `Unclosed ( ) / {{ }}`
         : (!endsWithMaru && hasFollowing
-          ? `⚡ Apply Merge`
-          : `⚡ Apply (${newUnits.length} sents)`);
+          ? `${UI_ICONS.bolt} Apply Merge`
+          : `${UI_ICONS.bolt} Apply (${newUnits.length} sents)`);
     }
   }
 
@@ -4716,7 +4753,7 @@ function renderParagraphSpanMapperBox(para, activeIdx, layerKind) {
   const full = para[textField] || "";
   if (!full) {
     const label = layerKind === "kakikudashi" ? "書き下し" : "English";
-    return `<span style="color:var(--ink-tertiary);font-style:italic;">Paragraph has no ${label} text yet — type above or click "✎ Full Para" to paste a full paragraph.</span>`;
+    return `<span style="color:var(--ink-tertiary);font-style:italic;">Paragraph has no ${label} text yet — type above or click "Full Para" to paste a full paragraph.</span>`;
   }
 
   const { units, metaArr } = getParaUnitsAndMeta(para);
@@ -5083,7 +5120,7 @@ function renderNotesRail() {
               <span class="fn-layer-badge layer-${layerKey}">${layerDisplay}</span>
               ${termHtml}
             </span>
-            ${isScribe ? `<button class="fn-del-btn" onclick="event.stopPropagation(); deleteHighlightComment('${cm.paraId}', '${cm.hlId}')" title="Delete comment">✕</button>` : ""}
+            ${isScribe ? `<button class="fn-del-btn" onclick="event.stopPropagation(); deleteHighlightComment('${cm.paraId}', '${cm.hlId}')" title="Delete comment">${UI_ICONS.close}</button>` : ""}
           </div>
           ${renderCardTimestampRow(c, timeId)}
           ${isScribe ? `
@@ -5139,7 +5176,7 @@ function renderNotesRail() {
             <span class="fn-layer-badge layer-${layerKey}">${layerDisplay}</span>
             ${termHtml}
           </span>
-          ${isScribe ? `<button class="fn-del-btn" onclick="event.stopPropagation(); ${delCall}" title="${isHl ? 'Delete note (keeps color highlight)' : 'Delete note'}">✕</button>` : ""}
+          ${isScribe ? `<button class="fn-del-btn" onclick="event.stopPropagation(); ${delCall}" title="${isHl ? 'Delete note (keeps color highlight)' : 'Delete note'}">${UI_ICONS.close}</button>` : ""}
         </div>
         ${renderCardTimestampRow(n, timeId)}
         ${isScribe ? `
@@ -5733,14 +5770,14 @@ function onHighlightClick(ev, paraId, hlId) {
   pop.innerHTML = `
     <div class="popover-title">
       <span>${hl.color === 'comment' ? 'Comment' : 'Highlight'}</span>
-      <span style="cursor:pointer" onclick="closePopover()">✕</span>
+      <button type="button" class="note-hover-close" onclick="closePopover()" title="Close">${UI_ICONS.close}</button>
     </div>
     <div style="font-family:${hl.layer === 'english' ? 'var(--font-en)' : 'var(--font-jp)'};font-size:14.5px;font-weight:700;margin-bottom:8px;">「${escapeHtml(disp)}」</div>
     ${isScribe ? `<div style="display:flex;align-items:center;gap:6px;margin-bottom:9px;">${swatches}</div>` : ""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       ${!hl.note && isScribe ? `<button class="btn btn-sm active" onclick="addNoteToHighlight('${paraId}', '${hlId}')">+ Add Note</button>` : ""}
       ${!hl.comment && isScribe ? `<button class="btn btn-sm" onclick="addCommentToHighlight('${paraId}', '${hlId}')">💬 Comment</button>` : ""}
-      <button class="btn btn-sm" onclick="closePopover();jumpToFootnoteSentence('${paraId}', ${sentIdx})">✎ Edit Sentence</button>
+      <button class="btn btn-sm" onclick="closePopover();jumpToFootnoteSentence('${paraId}', ${sentIdx})">${UI_ICONS.edit} Edit Sentence</button>
       ${isScribe ? `<button class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="removeHighlight('${paraId}', '${hlId}')">Remove</button>` : ""}
     </div>
   `;
@@ -6456,7 +6493,7 @@ function showNoteHoverPopup(target, x, y) {
   popup.innerHTML = `
     <div class="note-hover-head">
       <span>${titleLabel}</span>
-      <button type="button" class="note-hover-close" onclick="hideNoteHoverPopup()" title="Close">✕</button>
+      <button type="button" class="note-hover-close" onclick="hideNoteHoverPopup()" title="Close">${UI_ICONS.close}</button>
     </div>
     <div class="note-hover-body">${bodyHtml}</div>
   `;
@@ -6579,13 +6616,13 @@ function showKunPopover(ev, entry) {
   const encodedSig = encodeURIComponent(entry.sigKey);
   const encodedOpts = encodeURIComponent(JSON.stringify(entry.opts));
   const chips = entry.opts.map((opt, idx) =>
-    `<button class="chip-opt ${idx === entry.chosenIdx ? 'selected' : ''}" onclick="selectKunOpt('${encodedSig}', '${encodedOpts}', ${idx})">${parseFurigana(escapeHtml(opt))} ${idx === entry.chosenIdx ? '✓' : ''}</button>`
+    `<button class="chip-opt ${idx === entry.chosenIdx ? 'selected' : ''}" onclick="selectKunOpt('${encodedSig}', '${encodedOpts}', ${idx})">${parseFurigana(escapeHtml(opt))} ${idx === entry.chosenIdx ? UI_ICONS.check : ''}</button>`
   ).join("");
 
   pop.innerHTML = `
     <div class="popover-title">
       <span>訓読候補 Kun-Reading Selector</span>
-      <span style="cursor:pointer" onclick="closePopover()">✕</span>
+      <button type="button" class="note-hover-close" onclick="closePopover()" title="Close">${UI_ICONS.close}</button>
     </div>
     <div class="chip-options">${chips}</div>
     ${isScribe ? `
@@ -6628,7 +6665,7 @@ function showVariantPopover(ev, entry) {
   pop.innerHTML = `
     <div class="popover-title">
       <span>校異・伝本 Textual Apparatus</span>
-      <span style="cursor:pointer" onclick="closePopover()">✕</span>
+      <button type="button" class="note-hover-close" onclick="closePopover()" title="Close">${UI_ICONS.close}</button>
     </div>
     <div style="font-family:var(--font-jp);font-size:16px;font-weight:700;margin-bottom:6px;">底本表記：「${parseFurigana(escapeHtml(entry.surf))}」</div>
     <div style="line-height:1.55;color:var(--ink);">${escapeHtml(entry.note)}</div>
@@ -6910,10 +6947,10 @@ function renderRawPdfDrawerHtml(layer, currentVal) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
           <span style="font-size:11.5px;color:var(--accent);font-weight:500;">${escapeHtml(rawPdfStatusMsg || "")}</span>
           <span style="display:inline-flex;gap:6px;align-items:center;">
-            ${extracting ? `<button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">■ Stop</button>` : ""}
-            ${(!extracting && aiState.rawPdfResume && aiState.rawPdfResume.path === info.path && aiState.rawPdfResume.layer === layer && aiState.rawPdfResume.pageNum > 1 && aiState.rawPdfResume.pageNum <= info.pageCount) ? `<button type="button" class="btn btn-sm" onclick="runRawModalPdfExtraction('${layer}', ${aiState.rawPdfResume.pageNum})">↻ Resume from p. ${aiState.rawPdfResume.pageNum}</button>` : ""}
+            ${extracting ? `<button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+            ${(!extracting && aiState.rawPdfResume && aiState.rawPdfResume.path === info.path && aiState.rawPdfResume.layer === layer && aiState.rawPdfResume.pageNum > 1 && aiState.rawPdfResume.pageNum <= info.pageCount) ? `<button type="button" class="btn btn-sm" onclick="runRawModalPdfExtraction('${layer}', ${aiState.rawPdfResume.pageNum})">${UI_ICONS.refresh} Resume from p. ${aiState.rawPdfResume.pageNum}</button>` : ""}
             <button type="button" class="btn btn-sm active" onclick="runRawModalPdfExtraction('${layer}')" ${extracting ? "disabled" : ""}>
-              ${extracting ? "Extracting…" : `✦ Extract into ${layerLabel}`}
+              ${extracting ? "Extracting…" : `${UI_ICONS.ai} Extract into ${layerLabel}`}
             </button>
           </span>
         </div>
@@ -6950,9 +6987,9 @@ function renderRawTextModal() {
     <div style="font-size:12px;color:var(--ink-muted);line-height:1.5;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <span>Separate paragraphs with a <strong>blank line</strong>. Switch tabs above to paste, extract from PDF, or clear layers before clicking Apply.</span>
       <span style="display:inline-flex;gap:5px;flex-wrap:wrap;">
-        ${isScribe ? `<button type="button" class="btn btn-sm raw-pdf-toggle-btn ${rawPdfDrawerOpen ? 'active' : ''}" onclick="toggleRawPdfDrawer()" title="Use AI to extract text &amp; notes from a PDF directly into this ${layerLabel} field">✦ Extract from PDF</button>
-        <button type="button" class="btn btn-sm" onclick="mergeRawLineBreaks()" title="Join single line breaks inside paragraphs while keeping blank lines as paragraph breaks">↩ Merge Line Breaks</button>
-        <button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="clearRawTextLayer()" title="Clear all text in this tab">🧹 Clear This Layer</button>` : ""}
+        ${isScribe ? `<button type="button" class="btn btn-sm raw-pdf-toggle-btn ${rawPdfDrawerOpen ? 'active' : ''}" onclick="toggleRawPdfDrawer()" title="Use AI to extract text &amp; notes from a PDF directly into this ${layerLabel} field">${UI_ICONS.ai} Extract from PDF</button>
+        <button type="button" class="btn btn-sm" onclick="mergeRawLineBreaks()" title="Join single line breaks inside paragraphs while keeping blank lines as paragraph breaks">${UI_ICONS.joinLines} Merge Line Breaks</button>
+        <button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="clearRawTextLayer()" title="Clear all text in this tab">${UI_ICONS.eraser} Clear This Layer</button>` : ""}
       </span>
     </div>
     ${renderRawPdfDrawerHtml(rawModalLayer, val)}
@@ -7404,7 +7441,7 @@ function openEditDocInfoModal(targetId) {
     <div style="font-size:11.5px;color:var(--ink-muted);">Tip: Use <code>/</code> in Folder to create nested subfolders (for example, <code>日本霊異記/上巻</code>).</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
       ${state.corpus.length > 1
-        ? `<button class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="deleteDocFromEditModal()">🗑 Delete Text</button>`
+        ? `<button class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="deleteDocFromEditModal()">${UI_ICONS.trash} Delete Text</button>`
         : `<span></span>`}
       <span style="display:inline-flex;gap:8px;">
         <button class="btn" onclick="closeEditDocInfoModal()">Cancel</button>

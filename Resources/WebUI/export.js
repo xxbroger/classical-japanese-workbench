@@ -1449,7 +1449,7 @@ function promptFullBackupImportMode({ currentCount, incomingCount, newCount, ove
       <div class="modal-card" style="width:min(480px,94vw);">
         <div class="modal-head">
           <span>Import Library Backup (.json)</span>
-          <button type="button" class="cw-btn" id="jbImpCloseBtn">✕</button>
+          <button type="button" class="cw-btn" id="jbImpCloseBtn">${UI_ICONS.close}</button>
         </div>
         <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.55;">
           <div>

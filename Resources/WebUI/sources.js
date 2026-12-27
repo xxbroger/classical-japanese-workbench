@@ -500,7 +500,7 @@ window.buildCompanionSourceAnchorBarHtml = function(doc, para) {
       <span class="cw-source-folio-tag">${escapeHtml(folioPreview)}</span>
       <button type="button" class="cw-btn active" onclick="jumpSourceViewerToParagraph('${jsParaId}', true)" title="Open Attachments Viewer at this page">View Attachment</button>
       ${isScribe && (sourceViewerState.open || sourceViewerState.poppedOut) ? `<button type="button" class="cw-btn" onclick="linkParagraphToCurrentViewerPage('${jsParaId}')" title="Pin this paragraph to the page currently open in the viewer (${escapeHtml(currentViewerFolio)})">Pin Viewer (${escapeHtml(currentViewerFolio)})</button>` : ""}
-      ${isScribe && curRef ? `<button type="button" class="cw-btn" onclick="clearParagraphSourceRef('${jsParaId}')" title="Remove page link from this paragraph">✕</button>` : ""}
+      ${isScribe && curRef ? `<button type="button" class="cw-btn" onclick="clearParagraphSourceRef('${jsParaId}')" title="Remove page link from this paragraph">${UI_ICONS.close}</button>` : ""}
     </div>
   `;
 };
@@ -690,8 +690,8 @@ window.renderSourceViewerPane = function() {
       <div class="sv-bar-row">
         <span class="sv-pane-title">Attachments</span>
         <div class="sv-bar-right">
-          <button type="button" class="cw-btn" onclick="toggleSourceDockSide()" title="Move viewer to ${sourceViewerState.dockSide === 'left' ? 'right' : 'left'} side">${sourceViewerState.dockSide === "left" ? "◨ Right" : "◧ Left"}</button>
-          <button type="button" class="cw-btn" onclick="toggleSourceViewerPane(false)" title="Close Attachments Viewer (⌘4)">✕</button>
+          <button type="button" class="cw-btn" onclick="toggleSourceDockSide()" title="Move viewer to ${sourceViewerState.dockSide === 'left' ? 'right' : 'left'} side">${sourceViewerState.dockSide === "left" ? `${UI_ICONS.dockRight} Right` : `${UI_ICONS.dockLeft} Left`}</button>
+          <button type="button" class="cw-btn" onclick="toggleSourceViewerPane(false)" title="Close Attachments Viewer (⌘4)">${UI_ICONS.close}</button>
         </div>
       </div>
     `;
@@ -708,7 +708,7 @@ window.renderSourceViewerPane = function() {
         <div class="sv-empty-finder-row">
           <button type="button" class="ai-link-btn" onclick="revealDocSourcesInFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')">Open Text Folder in Finder</button>
           <span>·</span>
-          <button type="button" class="ai-link-btn" onclick="syncDocSourcesFromFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')">↻ Sync Dropped Files</button>
+          <button type="button" class="ai-link-btn" onclick="syncDocSourcesFromFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')">${UI_ICONS.refresh} Sync Dropped Files</button>
         </div>
       </div>
     `;
@@ -736,21 +736,21 @@ window.renderSourceViewerPane = function() {
       <select class="sv-wit-select" onchange="onSelectSourceWitness(this.value)" title="Switch attachment">
         ${witOptionsHtml}
       </select>
-      <button type="button" class="cw-btn" onclick="openManageSourcesModal()" title="Attach, rename, or configure attachments (⌥⌘O)">⚙ Manage</button>
-      <button type="button" class="cw-btn" onclick="revealActiveSourceInFinder()" title="Reveal this attachment in macOS Finder">Finder ↗</button>
+      <button type="button" class="cw-btn" onclick="openManageSourcesModal()" title="Attach, rename, or configure attachments (⌥⌘O)">${UI_ICONS.gear} Manage</button>
+      <button type="button" class="cw-btn" onclick="revealActiveSourceInFinder()" title="Reveal this attachment in macOS Finder">Finder ${UI_ICONS.external}</button>
       <div class="sv-bar-right">
-        <button type="button" class="cw-btn" onclick="toggleSourceDockSide()" title="Dock viewer on ${sourceViewerState.dockSide === 'left' ? 'right' : 'left'}">${sourceViewerState.dockSide === "left" ? "◨" : "◧"}</button>
-        <button type="button" class="cw-btn" onclick="popOutSourceViewerWindow()" title="Pop out into a separate macOS window for dual-monitor reading">⧉</button>
-        <button type="button" class="cw-btn" onclick="toggleSourceViewerPane(false)" title="Close Attachments Viewer (⌘4)">✕</button>
+        <button type="button" class="cw-btn" onclick="toggleSourceDockSide()" title="Dock viewer on ${sourceViewerState.dockSide === 'left' ? 'right' : 'left'}">${sourceViewerState.dockSide === "left" ? UI_ICONS.dockRight : UI_ICONS.dockLeft}</button>
+        <button type="button" class="cw-btn" onclick="popOutSourceViewerWindow()" title="Pop out into a separate macOS window for dual-monitor reading">${UI_ICONS.popout}</button>
+        <button type="button" class="cw-btn" onclick="toggleSourceViewerPane(false)" title="Close Attachments Viewer (⌘4)">${UI_ICONS.close}</button>
       </div>
     </div>
     <div class="sv-bar-row is-sub">
       <div class="sv-nav-cluster">
-        <button type="button" class="cw-btn" onclick="stepSourceViewerVisual(-1)" title="${isRtl ? 'Next page (右開き left turn)' : 'Previous page'}">◀</button>
+        <button type="button" class="cw-btn" onclick="stepSourceViewerVisual(-1)" title="${isRtl ? 'Next page (右開き left turn)' : 'Previous page'}">${UI_ICONS.chevLeft}</button>
         <span class="sv-folio-badge" title="Formatted folio / page label">${escapeHtml(folioTag)}</span>
         <input type="number" class="sv-page-inp" min="1" max="${total}" value="${page}" onchange="jumpSourceViewerPage(this.value)" title="Page / image index (1–${total})">
         <span class="sv-page-total">/ ${total}</span>
-        <button type="button" class="cw-btn" onclick="stepSourceViewerVisual(1)" title="${isRtl ? 'Previous page (右開き right turn)' : 'Next page'}">▶</button>
+        <button type="button" class="cw-btn" onclick="stepSourceViewerVisual(1)" title="${isRtl ? 'Previous page (右開き right turn)' : 'Next page'}">${UI_ICONS.chevRight}</button>
       </div>
       <div class="sv-zoom-cluster">
         <button type="button" class="cw-btn" onclick="toggleActiveWitnessDirection()" title="Toggle Japanese 右開き (right-to-left) vs Western 左開き (left-to-right)">${isRtl ? "右開き" : "左開き"}</button>
@@ -758,8 +758,8 @@ window.renderSourceViewerPane = function() {
         <button type="button" class="cw-btn" onclick="adjustSourceZoom(-0.2)" title="Zoom out">−</button>
         <button type="button" class="cw-btn" id="svZoomBtn" onclick="cycleSourceFitMode()" title="Cycle Fit Page / Fit Width / 100%">${zoomLabel}</button>
         <button type="button" class="cw-btn" onclick="adjustSourceZoom(0.2)" title="Zoom in">+</button>
-        <button type="button" class="cw-btn" onclick="rotateSourcePage90()" title="Rotate 90°">⟳</button>
-        <button type="button" class="cw-btn ${sourceViewerState.inspectMode ? "active" : ""}" onclick="toggleSourceKuzushijiInspectMode()" title="Drag a box around 1 character or a short strip — choose Custom v3, NDL Lite, or Metom offline">🔍 Inspect</button>
+        <button type="button" class="cw-btn" onclick="rotateSourcePage90()" title="Rotate 90°">${UI_ICONS.rotate}</button>
+        <button type="button" class="cw-btn ${sourceViewerState.inspectMode ? "active" : ""}" onclick="toggleSourceKuzushijiInspectMode()" title="Drag a box around 1 character or a short strip — choose Custom v3, NDL Lite, or Metom offline">${UI_ICONS.search} Inspect</button>
       </div>
     </div>
     ${sourceViewerState.inspectMode ? `<div class="sv-inspect-banner"><div class="sv-inspect-banner-row"><span>Drag a box around <strong>1 character or a short strip</strong> (Esc to exit)</span>${buildInspectEngineSegmentedHtml(sourceViewerState.inspectEngine, false)}</div></div>` : ""}
@@ -791,7 +791,7 @@ window.renderSourceViewerPane = function() {
 
   footEl.innerHTML = `
     <button type="button" class="cw-btn ${sourceViewerState.ocrBusy ? "active" : ""}" style="margin-left:auto;" onclick="ocrCurrentSourceViewerPage()" ${sourceViewerState.ocrBusy ? "disabled" : ""} title="Transcribe this page offline with NDL古典籍OCR-Lite and append to document">
-      ${sourceViewerState.ocrBusy ? "📜 Running OCR…" : "📜 OCR This Page"}
+      ${sourceViewerState.ocrBusy ? `${UI_ICONS.scan} Running OCR…` : `${UI_ICONS.scan} OCR This Page`}
     </button>
   `;
   footEl.style.display = footEl.children.length ? "" : "none";
@@ -1189,7 +1189,7 @@ async function runMetomCharacterInspect(reqPayload, anchorPos) {
   sourceViewerState.lastMetomRequest = { reqPayload: payload, anchorPos };
   const { pop } = ensureMetomOverlayElements();
   positionMetomPopover(pop, anchorPos);
-  pop.innerHTML = `<div class="sv-metom-loading">🔍 Analyzing crop with <strong>${escapeHtml(getInspectEngineLabel(engine))}</strong>…</div>`;
+  pop.innerHTML = `<div class="sv-metom-loading">${UI_ICONS.search} Analyzing crop with <strong>${escapeHtml(getInspectEngineLabel(engine))}</strong>…</div>`;
   pop.classList.add("open");
 
   try {
@@ -1205,7 +1205,7 @@ async function runMetomCharacterInspect(reqPayload, anchorPos) {
     pop.innerHTML = `
       <div class="sv-metom-head">
         <strong>Script Inspector</strong>
-        <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
+        <button type="button" class="cw-btn" onclick="closeMetomPopover()">${UI_ICONS.close}</button>
       </div>
       <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml(engine, true)}</div>
       <div class="sv-metom-err">${escapeHtml((err && err.message) || String(err))}</div>
@@ -1229,13 +1229,13 @@ function positionMetomPopover(pop, anchorPos) {
 function renderMetomInstallPromptInPopover(pop) {
   pop.innerHTML = `
     <div class="sv-metom-head">
-      <span>🔍 Set Up SakanaAI/Metom</span>
-      <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
+      <span>${UI_ICONS.search} Set Up SakanaAI/Metom</span>
+      <button type="button" class="cw-btn" onclick="closeMetomPopover()">${UI_ICONS.close}</button>
     </div>
     <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml("metom", true)}</div>
     <div class="sv-metom-install-body">
       <p>Download <strong>SakanaAI/Metom</strong> (~23 MB Vision Transformer, Apache 2.0) once to classify single Kuzushiji characters 100% offline on your Mac — or switch to <strong>Custom v3</strong> / <strong>NDL Lite</strong> above.</p>
-      <button type="button" class="btn active" style="width:100%;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">⬇ Download &amp; Set Up Metom</button>
+      <button type="button" class="btn active" style="width:100%;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">${UI_ICONS.download} Download &amp; Set Up Metom</button>
     </div>
   `;
 }
@@ -1357,7 +1357,7 @@ function renderMetomCandidatesInPopover(pop, res) {
       </div>
       <div class="sv-train-meta">
         <span id="svTrainSavedCount">Saved: ${savedCount} pair${savedCount === 1 ? "" : "s"}</span>
-        <button type="button" class="sv-train-link" onclick="revealTrainingCorrectionsInFinder()" title="Open training_corrections/ in Finder">Finder ↗</button>
+        <button type="button" class="sv-train-link" onclick="revealTrainingCorrectionsInFinder()" title="Open training_corrections/ in Finder">Finder ${UI_ICONS.external}</button>
       </div>
     </div>
   ` : "";
@@ -1371,7 +1371,7 @@ function renderMetomCandidatesInPopover(pop, res) {
           <div style="font-size:10.5px;color:#a59c8e;">${escapeHtml(modelLabel)} · ${res && res.elapsedMs ? `${res.elapsedMs} ms` : "offline"}</div>
         </div>
       </div>
-      <button type="button" class="cw-btn" onclick="closeMetomPopover()">✕</button>
+      <button type="button" class="cw-btn" onclick="closeMetomPopover()">${UI_ICONS.close}</button>
     </div>
     <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml(activeEng, true)}</div>
     <div class="sv-metom-scroll">
@@ -1955,9 +1955,9 @@ window.renderManageSourcesModalBody = function() {
                 <button type="button" class="cw-btn" onclick="openWitnessFromManager('${jsDocId}', '${jsWitId}')" title="Open in Attachments Viewer">View</button>
                 <button type="button" class="cw-btn" onclick="revealSpecificWitnessInFinder('${jsDocId}', '${jsWitId}')" title="Highlight in macOS Finder">Show in Finder</button>
                 ${isScribe ? `
-                  <button type="button" class="cw-btn" onclick="moveWitnessOrder('${jsDocId}', '${jsWitId}', -1)" ${idx === 0 ? "disabled" : ""} title="Move up">↑</button>
-                  <button type="button" class="cw-btn" onclick="moveWitnessOrder('${jsDocId}', '${jsWitId}', 1)" ${idx === witnesses.length - 1 ? "disabled" : ""} title="Move down">↓</button>
-                  <button type="button" class="cw-btn" style="color:var(--scribe);" onclick="removeWitnessFromDoc('${jsDocId}', '${jsWitId}')" title="Remove attachment">✕</button>
+                  <button type="button" class="cw-btn" onclick="moveWitnessOrder('${jsDocId}', '${jsWitId}', -1)" ${idx === 0 ? "disabled" : ""} title="Move up">${UI_ICONS.arrowUp}</button>
+                  <button type="button" class="cw-btn" onclick="moveWitnessOrder('${jsDocId}', '${jsWitId}', 1)" ${idx === witnesses.length - 1 ? "disabled" : ""} title="Move down">${UI_ICONS.arrowDown}</button>
+                  <button type="button" class="cw-btn" style="color:var(--scribe);" onclick="removeWitnessFromDoc('${jsDocId}', '${jsWitId}')" title="Remove attachment">${UI_ICONS.close}</button>
                 ` : ""}
               </div>
             </div>
@@ -2000,7 +2000,7 @@ window.renderManageSourcesModalBody = function() {
         <div class="sv-mgr-path-code" title="${escapeHtml(fullFinderPreview)}">${escapeHtml(fullFinderPreview)}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button type="button" class="btn btn-sm" onclick="syncDocSourcesFromFinder('${jsDocId}', false)" title="Scan this text's Finder folder for newly dropped PDFs or image folders">↻ Sync Folder</button>
+        <button type="button" class="btn btn-sm" onclick="syncDocSourcesFromFinder('${jsDocId}', false)" title="Scan this text's Finder folder for newly dropped PDFs or image folders">${UI_ICONS.refresh} Sync Folder</button>
         <button type="button" class="btn btn-sm active" onclick="revealDocSourcesInFinder('${jsDocId}')">Show in Finder</button>
       </div>
     </div>
@@ -2131,7 +2131,7 @@ function buildCustomV3SettingsRowHtml(pqSt) {
           ${pqSt.v3Available
             ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
             : `<span class="ai-key-pill">Not Found</span>`}
-          ${pqSt.kotenAppAvailable ? `<button type="button" class="btn btn-sm" onclick="launchKotenCropOCRApp()" title="Launch standalone system-wide KotenCropOCR.app">Open KotenCropOCR.app ↗</button>` : ""}
+          ${pqSt.kotenAppAvailable ? `<button type="button" class="btn btn-sm" onclick="launchKotenCropOCRApp()" title="Launch standalone system-wide KotenCropOCR.app">Open KotenCropOCR.app ${UI_ICONS.external}</button>` : ""}
         </div>
       </div>
 `;
@@ -2150,9 +2150,9 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
         <div style="min-width:0;flex:1;">
           <strong>Library Vault</strong>
           ${inVault ? `
-          <div class="settings-card-sub"><strong style="color:var(--ink);">📁 Vault “${escapeHtml(vs.name)}”</strong></div>
+          <div class="settings-card-sub"><strong style="color:var(--ink);">${UI_ICONS.folder} Vault “${escapeHtml(vs.name)}”</strong></div>
           <div class="settings-card-sub" style="font-family:ui-monospace,SFMono-Regular,monospace;word-break:break-all;">${escapeHtml(vs.path || "")}</div>
-          <div class="settings-card-sub">Your whole library lives in this folder: one sub-folder per Library and Folder, one <code>text.md</code> per text (readable Markdown with the full data embedded), attachments beside each text. Edits are saved there as you work; changes made in Finder or by sync tools are picked up when you come back to the app (or click ↻). Deleted texts go to <code>.workbench/trash</code>. The web app (Chrome/Edge) can open the same vault.</div>
+          <div class="settings-card-sub">Your whole library lives in this folder: one sub-folder per Library and Folder, one <code>text.md</code> per text (readable Markdown with the full data embedded), attachments beside each text. Edits are saved there as you work; changes made in Finder or by sync tools are picked up when you come back to the app (or click ${UI_ICONS.refresh}). Deleted texts go to <code>.workbench/trash</code>. The web app (Chrome/Edge) can open the same vault.</div>
           ` : `
           <div class="settings-card-sub"><strong style="color:var(--ink);">Not using a vault</strong> — the library is stored in the app's data folder (<code>workbench_state.json</code>).</div>
           <div class="settings-card-sub">Like an Obsidian vault: keep the whole library — texts, notes and attachments — as ordinary files in a folder you choose (e.g. in iCloud Drive or Dropbox). Choose an empty folder to create a vault from your current library, or an existing vault to open it.</div>
@@ -2161,7 +2161,7 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
         <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
           ${inVault ? `
             <button type="button" class="btn btn-sm active" onclick="revealLibraryVaultInFinder()">Show in Finder</button>
-            <button type="button" class="btn btn-sm" onclick="rescanVaultNow()">↻ Rescan</button>
+            <button type="button" class="btn btn-sm" onclick="rescanVaultNow()">${UI_ICONS.refresh} Rescan</button>
             <button type="button" class="btn btn-sm" onclick="openOrCreateLibraryVault()">Switch Vault…</button>
             <button type="button" class="btn btn-sm" onclick="stopUsingLibraryVault()">Stop Using Vault…</button>
           ` : `<button type="button" class="btn btn-sm active" onclick="openOrCreateLibraryVault()">Open or Create Vault…</button>`}
@@ -2192,7 +2192,7 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
       </div>`}
       <div class="settings-card-row" style="gap:12px;">
         <div style="min-width:0;flex:1;">
-          <strong>Default 🔍 Inspect Crop Model</strong>
+          <strong>Default ${UI_ICONS.search} Inspect Crop Model</strong>
           <div class="settings-card-sub">Choose which offline model runs when you drag a box in the Attachments Viewer (you can also switch models live inside the Inspect banner or result popover).</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
@@ -2224,7 +2224,7 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           ${mSt.installed
             ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
-            : `<button type="button" class="btn btn-sm active" onclick="installMetomModelNow(false)" ${mSt.installing ? "disabled" : ""}>${mSt.installing ? "Downloading…" : "⬇ Set Up Metom (~23 MB)"}</button>`}
+            : `<button type="button" class="btn btn-sm active" onclick="installMetomModelNow(false)" ${mSt.installing ? "disabled" : ""}>${mSt.installing ? "Downloading…" : `${UI_ICONS.download} Set Up Metom (~23 MB)`}</button>`}
         </div>
       </div>
     </div>
