@@ -233,7 +233,8 @@
         <div class="cw-header" id="cwHeader">
           <div class="cw-title">
             <span id="cwTitleText">Sentence Editor</span>
-            <button type="button" class="cw-btn active" onclick="addFootnoteForActiveSentence()" title="Add a numbered footnote to the Editorial Notes panel">+ Note</button>
+            <button type="button" class="cw-btn btn-primary" onclick="addFootnoteForActiveSentence()" title="Add a numbered footnote to the Editorial Notes panel">+ Note</button>
+            <span class="cw-sep" aria-hidden="true"></span>
             <span class="cw-nav">
               <button type="button" class="cw-btn" id="cwPrevBtn" onclick="stepCompanionSentence(-1)" title="Previous sentence (⌥⌘↑)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.75L5.75 8L10 12.25"/></svg> Prev</button>
               <span class="cw-pos" id="cwPosLabel"></span>
@@ -244,9 +245,12 @@
             <div class="cw-layer-toggles" id="cwLayerToggles" title="Layers shown for this text"></div>
             <button type="button" class="cw-btn" onclick="adjustEditFontSize(-1.5)" title="Decrease editor text size">A−</button>
             <button type="button" class="cw-btn" onclick="adjustEditFontSize(1.5)" title="Increase editor text size">A+</button>
-            <button type="button" class="cw-btn active" id="winMode_float" onclick="setWindowMode('float')" title="Floating draggable window">Float</button>
-            <button type="button" class="cw-btn" id="winMode_bottom" onclick="setWindowMode('bottom')" title="Dock at bottom">Bottom</button>
-            <button type="button" class="cw-btn" id="winMode_left" onclick="setWindowMode('left')" title="Dock on left">Left</button>
+            <span class="cw-sep" aria-hidden="true"></span>
+            <span class="cw-seg">
+              <button type="button" class="cw-btn active" id="winMode_float" onclick="setWindowMode('float')" title="Floating draggable window">Float</button>
+              <button type="button" class="cw-btn" id="winMode_bottom" onclick="setWindowMode('bottom')" title="Dock at bottom">Bottom</button>
+              <button type="button" class="cw-btn" id="winMode_left" onclick="setWindowMode('left')" title="Dock on left">Left</button>
+            </span>
             <button type="button" class="cw-btn cw-popout-btn" id="winMode_window" onclick="setWindowMode('window')" title="Open the editor in its own window (put it beside the text, or on another screen)"><svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.75H13.25V6.5M13.25 2.75L8 8"/><path d="M6.5 4H3.75C3.2 4 2.75 4.45 2.75 5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H11C11.55 13.25 12 12.8 12 12.25V9.5"/></svg> Window</button>
             <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('bottom')" title="Put the editor back into the main window, below the text">Dock Bottom</button>
             <button type="button" class="cw-btn cw-dock-back-btn" onclick="dockCompanionWindowBack('left')" title="Put the editor back into the main window, left of the text">Dock Left</button>
@@ -301,7 +305,7 @@
           <textarea id="aiAgentInput" class="ai-agent-textarea" rows="2" placeholder="Ask about grammar, generate 書き下し / English, add footnotes, or edit text…" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();submitAiAgentMessage();}"></textarea>
           <div class="ai-composer-actions">
             <span class="ai-composer-hint">Enter to send · Shift+Enter for new line</span>
-            <button type="button" class="btn btn-sm active" id="aiAgentSendBtn" onclick="submitAiAgentMessage()">Send</button>
+            <button type="button" class="btn btn-sm btn-primary" id="aiAgentSendBtn" onclick="submitAiAgentMessage()">Send</button>
             <button type="button" class="btn btn-sm" id="aiAgentStopBtn" style="display:none;" onclick="stopAiAgentRun()">Stop</button>
           </div>
         </div>

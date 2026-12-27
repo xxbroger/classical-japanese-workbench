@@ -318,10 +318,10 @@ const MEMO_TOOLS = [
   { cmd: "underline", label: "<u>U</u>", title: "Underline (⌘U)" },
   { cmd: "strikeThrough", label: "<s>S</s>", title: "Strikethrough" },
   null,
-  { cmd: "insertUnorderedList", label: "• List", title: "Bulleted list" },
-  { cmd: "insertOrderedList", label: "1. List", title: "Numbered list" },
-  { cmd: "blockquote", label: "❝ Quote", title: "Quotation" },
-  { cmd: "link", label: "Link", title: "Add, change or remove a link (⌘K). ⌘-click opens a link." }
+  { cmd: "insertUnorderedList", label: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="4.25" r="1.05" fill="currentColor" stroke="none"/><circle cx="3" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="3" cy="11.75" r="1.05" fill="currentColor" stroke="none"/><path d="M6.25 4.25H13.5M6.25 8H13.5M6.25 11.75H13.5"/></svg>', title: "Bulleted list" },
+  { cmd: "insertOrderedList", label: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.25 4.25H13.5M6.25 8H13.5M6.25 11.75H13.5"/><path stroke-width="1.1" d="M2.4 3.4L3.3 2.9V5.6M2.2 7H3.2C3.9 7 3.9 7.8 3.4 8.2L2.2 9.3H3.9M2.2 10.6H3.7L2.9 11.6C3.6 11.6 3.9 12 3.9 12.4C3.9 13 3.2 13.3 2.2 13.1"/></svg>', title: "Numbered list" },
+  { cmd: "blockquote", label: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 12V9.25C2.75 6.9 3.9 5.1 6.25 4.25M2.75 9.25H6.25V12H2.75Z"/><path d="M9.25 12V9.25C9.25 6.9 10.4 5.1 12.75 4.25M9.25 9.25H12.75V12H9.25Z"/></svg>', title: "Quotation" },
+  { cmd: "link", label: '<svg class="ui-icon ui-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 9.1C7.8 10 9.2 10 10.1 9.1L12.6 6.6C13.5 5.7 13.5 4.3 12.6 3.4C11.7 2.5 10.3 2.5 9.4 3.4L8.6 4.2"/><path d="M9.1 6.9C8.2 6 6.8 6 5.9 6.9L3.4 9.4C2.5 10.3 2.5 11.7 3.4 12.6C4.3 13.5 5.7 13.5 6.6 12.6L7.4 11.8"/></svg>', title: "Add, change or remove a link (⌘K). ⌘-click opens a link." }
 ];
 
 function memoHeadButton(js, title, paths) {
@@ -374,7 +374,7 @@ function renderMemoStage(force) {
       ${memoHeadButton("closeMemo()", "Close memo", '<path d="M4 4L12 12M12 4L4 12"/>')}
     </div>
     ${isScribe ? `<div class="memo-toolbar" role="toolbar" aria-label="Formatting">${MEMO_TOOLS.map(t => t
-      ? `<button type="button" class="memo-tool" data-memo-cmd="${t.cmd}" title="${t.title}">${t.label}</button>`
+      ? `<button type="button" class="memo-tool" data-memo-cmd="${t.cmd}" title="${t.title}" aria-label="${t.title}">${t.label}</button>`
       : `<span class="memo-tool-sep"></span>`).join("")}</div>` : ""}
     <div class="memo-scroll" id="memoScroll">
       <div class="memo-page">

@@ -498,7 +498,7 @@ window.buildCompanionSourceAnchorBarHtml = function(doc, para) {
       </select>
       <input id="cwSourcePageInp" type="number" min="1" max="${selectedWit.pageCount || 9999}" value="${selectedPage}" class="cw-source-page-inp" ${!isScribe ? "disabled" : ""} onchange="onCwSourceAnchorEdited('${jsParaId}')">
       <span class="cw-source-folio-tag">${escapeHtml(folioPreview)}</span>
-      <button type="button" class="cw-btn active" onclick="jumpSourceViewerToParagraph('${jsParaId}', true)" title="Open Attachments Viewer at this page">View Attachment</button>
+      <button type="button" class="cw-btn btn-primary" onclick="jumpSourceViewerToParagraph('${jsParaId}', true)" title="Open Attachments Viewer at this page">View Attachment</button>
       ${isScribe && (sourceViewerState.open || sourceViewerState.poppedOut) ? `<button type="button" class="cw-btn" onclick="linkParagraphToCurrentViewerPage('${jsParaId}')" title="Pin this paragraph to the page currently open in the viewer (${escapeHtml(currentViewerFolio)})">Pin Viewer (${escapeHtml(currentViewerFolio)})</button>` : ""}
       ${isScribe && curRef ? `<button type="button" class="cw-btn" onclick="clearParagraphSourceRef('${jsParaId}')" title="Remove page link from this paragraph">${UI_ICONS.close}</button>` : ""}
     </div>
@@ -703,7 +703,7 @@ window.renderSourceViewerPane = function() {
           Attach PDFs, scans, images, or reference files to <strong>${escapeHtml(doc.title)}</strong>. Files are neatly organized inside your local Finder folder and never bloat your workspace JSON.
         </div>
         <div class="sv-empty-actions">
-          <button type="button" class="btn active" onclick="attachFilesToDoc('${escapeHtml(doc.id).replace(/'/g, "\\'")}')" ${!isScribe ? "disabled" : ""}>+Attachment</button>
+          <button type="button" class="btn btn-primary" onclick="attachFilesToDoc('${escapeHtml(doc.id).replace(/'/g, "\\'")}')" ${!isScribe ? "disabled" : ""}>+Attachment</button>
         </div>
         <div class="sv-empty-finder-row">
           <button type="button" class="ai-link-btn" onclick="revealDocSourcesInFinder('${escapeHtml(doc.id).replace(/'/g, "\\'")}')">Open Text Folder in Finder</button>
@@ -1235,7 +1235,7 @@ function renderMetomInstallPromptInPopover(pop) {
     <div class="sv-pop-engine-bar">${buildInspectEngineSegmentedHtml("metom", true)}</div>
     <div class="sv-metom-install-body">
       <p>Download <strong>SakanaAI/Metom</strong> (~23 MB Vision Transformer, Apache 2.0) once to classify single Kuzushiji characters 100% offline on your Mac — or switch to <strong>Custom v3</strong> / <strong>NDL Lite</strong> above.</p>
-      <button type="button" class="btn active" style="width:100%;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">${UI_ICONS.download} Download &amp; Set Up Metom</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" id="svMetomInstallBtn" onclick="installMetomModelNow(true)">${UI_ICONS.download} Download &amp; Set Up Metom</button>
     </div>
   `;
 }
@@ -2001,7 +2001,7 @@ window.renderManageSourcesModalBody = function() {
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button type="button" class="btn btn-sm" onclick="syncDocSourcesFromFinder('${jsDocId}', false)" title="Scan this text's Finder folder for newly dropped PDFs or image folders">${UI_ICONS.refresh} Sync Folder</button>
-        <button type="button" class="btn btn-sm active" onclick="revealDocSourcesInFinder('${jsDocId}')">Show in Finder</button>
+        <button type="button" class="btn btn-sm" onclick="revealDocSourcesInFinder('${jsDocId}')">Show in Finder</button>
       </div>
     </div>
 
@@ -2009,7 +2009,7 @@ window.renderManageSourcesModalBody = function() {
 
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn active" onclick="attachFilesToDoc('${jsDocId}')" ${!isScribe ? "disabled" : ""}>+Attachment</button>
+        <button type="button" class="btn btn-primary" onclick="attachFilesToDoc('${jsDocId}')" ${!isScribe ? "disabled" : ""}>+Attachment</button>
       </div>
       <button type="button" class="btn" onclick="closeManageSourcesModal()">Done</button>
     </div>
@@ -2160,11 +2160,11 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
           ${inVault ? `
-            <button type="button" class="btn btn-sm active" onclick="revealLibraryVaultInFinder()">Show in Finder</button>
+            <button type="button" class="btn btn-sm" onclick="revealLibraryVaultInFinder()">Show in Finder</button>
             <button type="button" class="btn btn-sm" onclick="rescanVaultNow()">${UI_ICONS.refresh} Rescan</button>
             <button type="button" class="btn btn-sm" onclick="openOrCreateLibraryVault()">Switch Vault…</button>
             <button type="button" class="btn btn-sm" onclick="stopUsingLibraryVault()">Stop Using Vault…</button>
-          ` : `<button type="button" class="btn btn-sm active" onclick="openOrCreateLibraryVault()">Open or Create Vault…</button>`}
+          ` : `<button type="button" class="btn btn-sm" onclick="openOrCreateLibraryVault()">Open or Create Vault…</button>`}
         </div>
       </div>` : "";
   return `
@@ -2185,7 +2185,7 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
           <div class="settings-card-sub">Attached PDFs and image sets are organized under <code>&lt;Folder&gt;/&lt;Text Title&gt;/</code> without bloating <code>workbench_state.json</code>.</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm active" onclick="revealLibrarySourcesRootInFinder()">Show in Finder</button>
+          <button type="button" class="btn btn-sm" onclick="revealLibrarySourcesRootInFinder()">Show in Finder</button>
           <button type="button" class="btn btn-sm" onclick="chooseCustomSourceLibraryRoot()">Change Folder…</button>
           ${info.isCustomRoot ? `<button type="button" class="btn btn-sm" onclick="resetDefaultSourceLibraryRoot()">Reset Default</button>` : ""}
         </div>
@@ -2224,7 +2224,7 @@ window.buildSourceLibrarySettingsSectionHtml = function() {
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           ${mSt.installed
             ? `<span class="ai-key-pill is-ok">Offline Ready</span>`
-            : `<button type="button" class="btn btn-sm active" onclick="installMetomModelNow(false)" ${mSt.installing ? "disabled" : ""}>${mSt.installing ? "Downloading…" : `${UI_ICONS.download} Set Up Metom (~23 MB)`}</button>`}
+            : `<button type="button" class="btn btn-sm" onclick="installMetomModelNow(false)" ${mSt.installing ? "disabled" : ""}>${mSt.installing ? "Downloading…" : `${UI_ICONS.download} Set Up Metom (~23 MB)`}</button>`}
         </div>
       </div>
     </div>

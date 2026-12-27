@@ -733,7 +733,7 @@ function renderDocxExportModalBody() {
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
       <button type="button" class="btn" onclick="closeDocxExportModal()">Cancel</button>
-      <button type="button" class="btn active" onclick="confirmDocxExport()">Export .docx…</button>
+      <button type="button" class="btn btn-primary" onclick="confirmDocxExport()">Export .docx…</button>
     </div>
   `;
 }
@@ -799,7 +799,7 @@ async function exportMarkdown() {
     <div class="settings-card-group" style="margin-bottom:0;">${exportMemosRowHtml(doc)}</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
       <button type="button" class="btn" onclick="closeDocxExportModal()">Cancel</button>
-      <button type="button" class="btn active" onclick="confirmMarkdownExport()">Export .md…</button>
+      <button type="button" class="btn btn-primary" onclick="confirmMarkdownExport()">Export .md…</button>
     </div>`;
   document.getElementById("docxExportModal").classList.add("open");
 }
@@ -1469,10 +1469,10 @@ function promptFullBackupImportMode({ currentCount, incomingCount, newCount, ove
             A safety snapshot of your current library will be saved automatically before importing.
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
-            <button type="button" class="btn" id="jbImpReplaceAllBtn" style="color:#b42318;border-color:rgba(180,35,24,0.35);">Replace Entire Library</button>
+            <button type="button" class="btn btn-danger" id="jbImpReplaceAllBtn">Replace Entire Library</button>
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn" id="jbImpCancelBtn">Cancel</button>
-              <button type="button" class="btn active" id="jbImpMergeBtn">Merge &amp; Keep Existing</button>
+              <button type="button" class="btn btn-primary" id="jbImpMergeBtn">Merge &amp; Keep Existing</button>
             </div>
           </div>
         </div>

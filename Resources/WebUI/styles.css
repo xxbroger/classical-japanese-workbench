@@ -38,6 +38,7 @@
   --accent-hover: #213758;
   --accent-soft: #e7ecf4;
   --accent-tint: rgba(43, 69, 112, 0.09);
+  --accent-border: rgba(43, 69, 112, 0.4);   /* outline of a switched-on button */
   --focus-ring: 0 0 0 3px rgba(43, 69, 112, 0.22);   /* soft halo for text fields, which also turn their border indigo */
   --focus-outline: 2px solid rgba(43, 69, 112, 0.7); /* keyboard focus on buttons, tabs and links (3.7:1 or better) */
   --focus-offset: 1px;
@@ -48,6 +49,7 @@
   --shu-soft: #f8e9e4;
   --scribe: #a8361f;
   --scribe-soft: #f8e9e4;
+  --scribe-border: #daa298;                  /* outline of a red (remove / stop) button */
 
   /* Philological markup */
   --kun-dot: #9a4a2e;
@@ -750,12 +752,28 @@ body.is-fullscreen aside.sidebar.collapsed ~ .workspace header.topbar { padding-
 }
 .btn:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--ink-faint); }
 .btn:disabled { opacity: 0.4; cursor: default; }
-.btn.active {
+/* Filled: the one main action of a view (Save, Create, Import, Send…) */
+.btn.btn-primary,
+.cw-btn.btn-primary {
   background: var(--accent);
   color: var(--ink-on-accent);
   border-color: var(--accent);
 }
-.btn.active:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.btn-primary:hover:not(:disabled),
+.cw-btn.btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--ink-on-accent); }
+.cw-btn.btn-primary { font-weight: var(--weight-semibold); }
+/* Tinted: switched on (a toggle, or the chosen one of a pair) */
+.btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
+  font-weight: var(--weight-semibold);
+  box-shadow: none;
+}
+.btn.active:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+/* Red outline: removes or stops something */
+.btn.btn-danger { color: var(--scribe); border-color: var(--scribe-border); }
+.btn.btn-danger:hover:not(:disabled) { background: var(--scribe-soft); border-color: var(--scribe); }
 .btn.amber {
   background: var(--danku-bg);
   color: var(--danku-amber);
@@ -2027,7 +2045,7 @@ body.cw-resizing .cw-body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   cursor: grab;
   user-select: none;
   flex-wrap: wrap;
@@ -2063,11 +2081,22 @@ body.cw-dragging #sidebar {
   font-family: var(--font-jp);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px 8px;
   flex-wrap: wrap;
 }
 .cw-title .cw-btn { font-family: var(--font-ui); }
 .cw-controls { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+/* Thin rule between the header's groups: navigate · layers and size · placement and close */
+.cw-sep { flex: 0 0 1px; width: 1px; height: 16px; margin: 0 6px; background: var(--border); }
+html.cw-popout-window .cw-controls .cw-sep,
+html.cw-popout-window .cw-seg { display: none; }
+/* Float · Bottom · Left stay together as one control when the header wraps */
+.cw-seg { display: inline-flex; align-items: center; margin-right: 4px; }
+/* In a narrow editor the groups sit on rows of their own, so the rule between them is not needed */
+.cw-header { container-type: inline-size; container-name: cwhead; }
+@container cwhead (max-width: 560px) {
+  .cw-controls .cw-sep { display: none; }
+}
 
 /* Light ghost button used in panel and modal headers */
 .cw-btn {
@@ -2075,10 +2104,10 @@ body.cw-dragging #sidebar {
   color: var(--ink-muted);
   border: 1px solid transparent;
   border-radius: var(--r-xs);
-  height: 26px;
-  min-width: 26px;
+  height: var(--h-sm);
+  min-width: var(--h-sm);
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--text-control);
   font-weight: 500;
   cursor: pointer;
   display: inline-flex;
@@ -2102,11 +2131,11 @@ body.cw-dragging #sidebar {
   background: var(--bg-hover);
   color: var(--ink-muted);
   margin: 0;
-  height: 26px;
+  height: var(--h-sm);
   font-weight: 500;
 }
-#winMode_float { border-radius: var(--r-sm) 0 0 var(--r-sm); margin-left: 6px; padding-left: 10px; }
-#winMode_left { border-radius: 0 var(--r-sm) var(--r-sm) 0; margin-right: 6px; padding-right: 10px; }
+#winMode_float { border-radius: var(--r-sm) 0 0 var(--r-sm); padding-left: 10px; }
+#winMode_left { border-radius: 0 var(--r-sm) var(--r-sm) 0; padding-right: 10px; }
 #winMode_float.active, #winMode_bottom.active, #winMode_left.active {
   background: var(--bg-hover);
   color: var(--ink);
@@ -2179,7 +2208,7 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   align-items: center;
   gap: 2px;
   padding: 2px;
-  margin-right: 8px;
+  margin-right: 4px;
   border-radius: var(--r-sm);
   background: var(--bg-hover);
 }
@@ -2188,8 +2217,8 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   border: 0;
   background: transparent;
   color: var(--ink-tertiary);
-  font: 500 12px var(--font-ui);
-  height: 22px;
+  font: 500 var(--text-control) var(--font-ui);
+  height: var(--h-min);     /* 20 px in a 24 px tray, the same height as the buttons beside it */
   padding: 0 9px;
   border-radius: var(--r-xs);
   cursor: pointer;
@@ -2423,7 +2452,8 @@ body.cw-col-resizing, body.cw-col-resizing * { cursor: col-resize !important; us
   align-items: center;
   gap: 10px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--text-title);
+  line-height: var(--text-title-lh);
   user-select: none;
   flex-shrink: 0;
 }
@@ -3049,8 +3079,9 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
   background: var(--bg-subtle);
 }
 .settings-section-title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-heading);
+  line-height: var(--text-heading-lh);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
   margin: 22px 2px 8px;
 }
@@ -3079,12 +3110,26 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
 .settings-card-sub { font-size: 12px; color: var(--ink-tertiary); margin-top: 2px; line-height: 1.45; }
 .settings-card-row input[type="text"],
 .settings-card-row input[type="password"] {
-  height: 30px;
+  height: var(--h-md);
   border-radius: var(--r-sm) !important;
   border: 1px solid var(--border-strong) !important;
   background: var(--bg-card);
-  font-size: 12.5px !important;
+  font-size: var(--text-body) !important;
 }
+/* Menus in Settings use the standard light field, not the Attachments Viewer's dark one */
+.settings-card-row select,
+.settings-card-row select.sv-wit-select {
+  flex: 0 1 auto;
+  height: var(--h-md);
+  padding: 0 8px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  color: var(--ink);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+}
+.settings-card-row select:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
 .settings-card-row input[type="text"]:focus,
 .settings-card-row input[type="password"]:focus {
   outline: none;
@@ -3551,7 +3596,7 @@ body.is-resizing-panel iframe { pointer-events: none !important; }
   font-size: 12.5px;
 }
 .pdf-dest-select:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.raw-pdf-toggle-btn { color: var(--accent); border-color: rgba(43, 69, 112, 0.35); }
+.raw-pdf-toggle-btn { color: var(--accent); border-color: var(--accent-border); }
 .raw-pdf-drawer {
   background: var(--bg-subtle);
   border: 1px solid var(--hairline);
@@ -5125,12 +5170,14 @@ body.jp-horizontal .para-folio-chip {
 /* ==========================================================================
    Sentence Editor: previous / next sentence, own window (Mac app)
    ========================================================================== */
-.cw-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+.cw-nav { display: inline-flex; align-items: center; gap: 4px; }
 .cw-nav .cw-btn:disabled { opacity: 0.4; cursor: default; }
-.cw-pos { font: 500 11.5px var(--font-ui); color: var(--ink-tertiary); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.cw-pos { font: 500 var(--text-caption) var(--font-ui); color: var(--ink-tertiary); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 .cw-popout-btn, .cw-dock-back-btn { display: none; }
 body.cw-can-popout .cw-popout-btn { display: inline-flex; }
 body.cw-can-popout #winMode_float { display: none; }
+/* With Float hidden, Bottom is the first segment: give it the rounded end */
+body.cw-can-popout #winMode_bottom { border-radius: var(--r-sm) 0 0 var(--r-sm); padding-left: 10px; }
 body.cw-popped-out #companionWindow { display: none !important; }
 
 /* The separate editor window shows only the editor, filling the window */
@@ -5215,7 +5262,7 @@ html.cw-popout-window .cw-header { cursor: default; }
 .memo-head { display: flex; align-items: center; gap: 4px; padding: 12px 20px 6px; }
 .memo-head > .tb-btn:first-child { min-width: 0; }
 .memo-back-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-jp); }
-.memo-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--ink-tertiary); white-space: nowrap; }
+.memo-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-caption); color: var(--ink-tertiary); white-space: nowrap; }
 .memo-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -5228,20 +5275,21 @@ html.cw-popout-window .cw-header { cursor: default; }
   border-radius: var(--r-sm);
 }
 .memo-tool {
-  min-width: 28px;
-  height: 26px;
+  min-width: var(--h-md);
+  height: var(--h-sm);
   padding: 0 8px;
   border: none;
   border-radius: var(--r-xs);
   background: transparent;
   color: var(--ink-muted);
-  font-size: 12.5px;
+  font-size: var(--text-control);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 .memo-tool:hover { background: var(--bg-hover); color: var(--ink); }
 .memo-tool.active { background: var(--accent-tint); color: var(--accent); }
+.memo-tool .ui-glyph { vertical-align: -3px; }
 .memo-tool-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--border); }
 .memo-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 22px; }
 .memo-page {
@@ -5308,7 +5356,7 @@ html.cw-popout-window .cw-header { cursor: default; }
 @container memo (max-width: 720px) {
   .memo-head { padding: 8px 12px 6px 16px; }
   .memo-toolbar { margin: 0 12px 8px; }
-  .memo-tool { min-width: 25px; padding: 0 6px; }
+  .memo-tool { min-width: var(--h-sm); padding: 0 6px; }
   .memo-tool-sep { margin: 0 1px; }
   .memo-scroll { padding: 0 12px 12px; }
   .memo-page { padding: 22px 20px 40px; }

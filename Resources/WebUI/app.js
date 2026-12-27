@@ -1856,7 +1856,7 @@ function openLibraryModal(mode, libId) {
     <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">Libraries are top-level collections. Each holds its own folders and texts; drag folders or texts between libraries in the sidebar.</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn" onclick="closeFolderModal()">Cancel</button>
-      <button class="btn active" onclick="saveLibraryModal()">${libraryModalState.mode === "rename" ? "Save" : "Create Library"}</button>
+      <button class="btn btn-primary" onclick="saveLibraryModal()">${libraryModalState.mode === "rename" ? "Save" : "Create Library"}</button>
     </div>
   `;
   document.getElementById("folderModal").classList.add("open");
@@ -2279,7 +2279,7 @@ function openFolderModal(mode, targetPath, libId, asParent) {
     <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">Tip: folders can be nested (for example, <strong>説話</strong> → <strong>日本霊異記</strong> → texts like <strong>上巻　序</strong>).</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn" onclick="closeFolderModal()">Cancel</button>
-      <button class="btn active" onclick="saveFolderModal()">${isRename ? "Save Folder" : "Create Folder"}</button>
+      <button class="btn btn-primary" onclick="saveFolderModal()">${isRename ? "Save Folder" : "Create Folder"}</button>
     </div>
   `;
   renderFolderModalParentOptions();
@@ -5775,10 +5775,10 @@ function onHighlightClick(ev, paraId, hlId) {
     <div style="font-family:${hl.layer === 'english' ? 'var(--font-en)' : 'var(--font-jp)'};font-size:14.5px;font-weight:700;margin-bottom:8px;">「${escapeHtml(disp)}」</div>
     ${isScribe ? `<div style="display:flex;align-items:center;gap:6px;margin-bottom:9px;">${swatches}</div>` : ""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      ${!hl.note && isScribe ? `<button class="btn btn-sm active" onclick="addNoteToHighlight('${paraId}', '${hlId}')">+ Add Note</button>` : ""}
+      ${!hl.note && isScribe ? `<button class="btn btn-sm btn-primary" onclick="addNoteToHighlight('${paraId}', '${hlId}')">+ Add Note</button>` : ""}
       ${!hl.comment && isScribe ? `<button class="btn btn-sm" onclick="addCommentToHighlight('${paraId}', '${hlId}')">💬 Comment</button>` : ""}
       <button class="btn btn-sm" onclick="closePopover();jumpToFootnoteSentence('${paraId}', ${sentIdx})">${UI_ICONS.edit} Edit Sentence</button>
-      ${isScribe ? `<button class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="removeHighlight('${paraId}', '${hlId}')">Remove</button>` : ""}
+      ${isScribe ? `<button class="btn btn-sm btn-danger" onclick="removeHighlight('${paraId}', '${hlId}')">Remove</button>` : ""}
     </div>
   `;
   positionPopover(ev, pop);
@@ -6628,7 +6628,7 @@ function showKunPopover(ev, entry) {
     ${isScribe ? `
       <div class="popover-add">
         <input type="text" id="newKunInput" placeholder="Add reading, e.g. 来（きた）りき" onkeydown="if(event.key==='Enter'){event.preventDefault();addKunOpt('${encodedSig}','${encodedOpts}');}">
-        <button class="btn btn-sm active" onclick="addKunOpt('${encodedSig}', '${encodedOpts}')">+ Add</button>
+        <button class="btn btn-sm btn-primary" onclick="addKunOpt('${encodedSig}', '${encodedOpts}')">+ Add</button>
       </div>
     ` : `<div style="font-size:11.5px;color:var(--ink-muted);">Unlock editing to change active reading.</div>`}
   `;
@@ -6947,9 +6947,9 @@ function renderRawPdfDrawerHtml(layer, currentVal) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
           <span style="font-size:11.5px;color:var(--accent);font-weight:500;">${escapeHtml(rawPdfStatusMsg || "")}</span>
           <span style="display:inline-flex;gap:6px;align-items:center;">
-            ${extracting ? `<button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+            ${extracting ? `<button type="button" class="btn btn-sm btn-danger" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
             ${(!extracting && aiState.rawPdfResume && aiState.rawPdfResume.path === info.path && aiState.rawPdfResume.layer === layer && aiState.rawPdfResume.pageNum > 1 && aiState.rawPdfResume.pageNum <= info.pageCount) ? `<button type="button" class="btn btn-sm" onclick="runRawModalPdfExtraction('${layer}', ${aiState.rawPdfResume.pageNum})">${UI_ICONS.refresh} Resume from p. ${aiState.rawPdfResume.pageNum}</button>` : ""}
-            <button type="button" class="btn btn-sm active" onclick="runRawModalPdfExtraction('${layer}')" ${extracting ? "disabled" : ""}>
+            <button type="button" class="btn btn-sm" onclick="runRawModalPdfExtraction('${layer}')" ${extracting ? "disabled" : ""}>
               ${extracting ? "Extracting…" : `${UI_ICONS.ai} Extract into ${layerLabel}`}
             </button>
           </span>
@@ -6989,7 +6989,7 @@ function renderRawTextModal() {
       <span style="display:inline-flex;gap:5px;flex-wrap:wrap;">
         ${isScribe ? `<button type="button" class="btn btn-sm raw-pdf-toggle-btn ${rawPdfDrawerOpen ? 'active' : ''}" onclick="toggleRawPdfDrawer()" title="Use AI to extract text &amp; notes from a PDF directly into this ${layerLabel} field">${UI_ICONS.ai} Extract from PDF</button>
         <button type="button" class="btn btn-sm" onclick="mergeRawLineBreaks()" title="Join single line breaks inside paragraphs while keeping blank lines as paragraph breaks">${UI_ICONS.joinLines} Merge Line Breaks</button>
-        <button type="button" class="btn btn-sm" style="color:var(--scribe);border-color:#daa298;" onclick="clearRawTextLayer()" title="Clear all text in this tab">${UI_ICONS.eraser} Clear This Layer</button>` : ""}
+        <button type="button" class="btn btn-sm btn-danger" onclick="clearRawTextLayer()" title="Clear all text in this tab">${UI_ICONS.eraser} Clear This Layer</button>` : ""}
       </span>
     </div>
     ${renderRawPdfDrawerHtml(rawModalLayer, val)}
@@ -7004,7 +7004,7 @@ function renderRawTextModal() {
       <span style="font-size:11.5px;color:var(--ink-muted);">Editorial notes and mapped spans on unchanged sentences are preserved automatically.</span>
       <span style="display:inline-flex;gap:8px;">
         <button class="btn" onclick="closeRawTextModal()">Cancel</button>
-        ${isScribe ? `<button class="btn active" onclick="applyRawTextModal()">Apply Changes</button>` : ""}
+        ${isScribe ? `<button class="btn btn-primary" onclick="applyRawTextModal()">Apply Changes</button>` : ""}
       </span>
     </div>
   `;
@@ -7253,7 +7253,7 @@ function openNewDocModal(prefillFolder, prefillLibId) {
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn" onclick="closeNewDocModal()">Cancel</button>
-        <button class="btn active" onclick="createNewDocFromModal()">Create Text</button>
+        <button class="btn btn-primary" onclick="createNewDocFromModal()">Create Text</button>
       </div>
     </div>
   `;
@@ -7441,11 +7441,11 @@ function openEditDocInfoModal(targetId) {
     <div style="font-size:11.5px;color:var(--ink-muted);">Tip: Use <code>/</code> in Folder to create nested subfolders (for example, <code>日本霊異記/上巻</code>).</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
       ${state.corpus.length > 1
-        ? `<button class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="deleteDocFromEditModal()">${UI_ICONS.trash} Delete Text</button>`
+        ? `<button class="btn btn-danger" onclick="deleteDocFromEditModal()">${UI_ICONS.trash} Delete Text</button>`
         : `<span></span>`}
       <span style="display:inline-flex;gap:8px;">
         <button class="btn" onclick="closeEditDocInfoModal()">Cancel</button>
-        <button class="btn active" onclick="saveEditDocInfoModal()">Save</button>
+        <button class="btn btn-primary" onclick="saveEditDocInfoModal()">Save</button>
       </span>
     </div>
   `;

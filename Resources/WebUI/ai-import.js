@@ -965,7 +965,7 @@ function renderAiImportModal() {
         </div>
         <textarea class="pdf-custom-prompt-ta" data-ai-opt="custom" rows="2" oninput="onAiImportOptChanged()" placeholder="Your own instructions (optional), e.g. Extract only the preface to the first volume, 上巻序, from this book.">${escapeHtml(o.custom || "")}</textarea>
         <div class="ai-imp-actions">
-          <button type="button" class="btn active" id="aiImportCopyBtn" onclick="copyAiImportPrompt(this)">Copy Instructions</button>
+          <button type="button" class="btn btn-primary" id="aiImportCopyBtn" onclick="copyAiImportPrompt(this)">Copy Instructions</button>
           <span class="ai-imp-hint">Paste them into your AI together with the PDF. It will make a .md file for you.</span>
         </div>
         <details class="ai-imp-details"><summary>Show instructions</summary><pre id="aiImportPromptPreview"></pre></details>
@@ -973,7 +973,7 @@ function renderAiImportModal() {
       <section class="ai-imp-step">
         <h3><span class="ai-imp-step-no">2</span>Import the .md file it gives you</h3>
         <div class="ai-imp-actions">
-          <button type="button" class="btn active" onclick="chooseAiImportFile()">Choose .md File…</button>
+          <button type="button" class="btn" onclick="chooseAiImportFile()">Choose .md File…</button>
           <span class="ai-imp-hint">Download the file your AI made, then choose it here. You can check everything before it is imported.</span>
         </div>
         <details class="ai-imp-details" ${aiImport.text ? "open" : ""}><summary>${aiImport.filename && aiImport.text ? `Edit the text of ${escapeHtml(aiImport.filename)}` : "No file? Paste the AI's reply instead"}</summary>
@@ -1009,7 +1009,7 @@ function renderAiImportModal() {
   if (!r.paragraphs.length) {
     body.innerHTML = `
       <div class="ai-imp-problems is-fix"><strong>No text was found</strong><ul><li>Choose the .md file your AI made, or paste its whole reply, including the ## 原文 heading.</li></ul></div>
-      <div class="ai-imp-actions is-end"><button type="button" class="btn active" onclick="backToAiImportText()">Back</button></div>`;
+      <div class="ai-imp-actions is-end"><button type="button" class="btn" onclick="backToAiImportText()">Back</button></div>`;
     return;
   }
 
@@ -1036,7 +1036,7 @@ function renderAiImportModal() {
       : `The new paragraphs will be added after the ${count(destDoc.paragraphs.filter(p => !isBlankPlaceholderParagraph(p)).length, "paragraph")} already there.`}</div>` : ""}
     <div class="ai-imp-actions is-end">
       <button type="button" class="btn" onclick="backToAiImportText()">Back</button>
-      <button type="button" class="btn active" onclick="applyAiImport()">${destDoc ? "Add to This Text" : "Import as New Text"}</button>
+      <button type="button" class="btn btn-primary" onclick="applyAiImport()">${destDoc ? "Add to This Text" : "Import as New Text"}</button>
     </div>`;
   body.scrollTop = 0;
 }

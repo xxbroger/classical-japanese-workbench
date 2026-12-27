@@ -1047,7 +1047,7 @@ function renderDictionaryPanel(loadingMsg) {
     body.innerHTML = `
       <div class="dict-mgr-wrap">
         <div class="dict-mgr-toolbar">
-          <button type="button" class="btn active" onclick="dictAddFolderAction()">+ Add Dictionary Folder…</button>
+          <button type="button" class="btn btn-primary" onclick="dictAddFolderAction()">+ Add Dictionary Folder…</button>
           <button type="button" class="btn" onclick="dictReloadAction()">${UI_ICONS.refresh} Rescan</button>
           <span class="dict-mgr-note">Strictly read-only — source dictionary files are never modified.</span>
         </div>
@@ -1073,7 +1073,7 @@ function renderDictionaryPanel(loadingMsg) {
         <input type="text" id="dictPanelSearchInput" class="dict-search-input" value="${escapeHtml(dictState.panelQuery || "")}" placeholder="Search ${enabledCount} dictionaries…" oninput="onDictPanelSearchInput(this.value)" onkeydown="if(event.key==='Enter'){performPanelDictLookup(this.value);}">
         <div class="dict-suggest-list" id="dictSuggestList"></div>
       </div>
-      <button type="button" class="btn active" onclick="performPanelDictLookup(document.getElementById('dictPanelSearchInput').value)">Search</button>
+      <button type="button" class="btn btn-primary" onclick="performPanelDictLookup(document.getElementById('dictPanelSearchInput').value)">Search</button>
     </div>
     <div class="dict-panel-tabs" id="dictPanelResultTabs"></div>
     <div class="dict-panel-entries" id="dictPanelEntries"></div>

@@ -546,7 +546,7 @@ function requestAiEditPermission({ title, targetLabel, beforePreview, afterPrevi
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
       <button type="button" class="btn" onclick="resolveAiEditConfirmation('cancel')">Cancel</button>
       <button type="button" class="btn" onclick="resolveAiEditConfirmation('run')">Allow All in This Run</button>
-      <button type="button" class="btn active" onclick="resolveAiEditConfirmation('once')">Allow Edit</button>
+      <button type="button" class="btn btn-primary" onclick="resolveAiEditConfirmation('once')">Allow Edit</button>
     </div>
   `;
   modal.classList.add("open");
@@ -2507,7 +2507,7 @@ function renderPdfExtractModalBody(statusMsg) {
     <textarea id="pdfDraftPrimaryTa" class="layer-textarea jp-input" style="min-height:170px;">${escapeHtml((draft.paragraphs || []).map(p => p.primaryText).join("\n\n"))}</textarea>
     ${draftNotesHtml}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-      <button type="button" class="btn active" onclick="applyPdfExtractedDraft()">${importBtnLabel}</button>
+      <button type="button" class="btn btn-primary" onclick="applyPdfExtractedDraft()">${importBtnLabel}</button>
     </div>
   ` : "";
 
@@ -2603,11 +2603,11 @@ function renderPdfExtractModalBody(statusMsg) {
       ` : ""}
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        ${aiState.pdfExtracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+        ${aiState.pdfExtracting ? `<button type="button" class="btn btn-danger" onclick="stopPdfAiExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
         ${(!aiState.pdfExtracting && aiState.pdfResumePage && aiState.pdfResumePage > 1 && aiState.pdfResumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="${isKoten ? `runPdfKotenOcrExtraction(${aiState.pdfResumePage})` : `runPdfAiExtraction(${aiState.pdfResumePage})`}">${UI_ICONS.refresh} Resume from p. ${aiState.pdfResumePage}</button>` : ""}
         ${isKoten
-          ? `<button type="button" class="btn active" onclick="runPdfKotenOcrExtraction()" ${aiState.pdfExtracting || !kotenReady ? "disabled" : ""}>${aiState.pdfExtracting ? "Running OCR…" : `${UI_ICONS.scan} Run NDL古典籍OCR-Lite`}</button>`
-          : `<button type="button" class="btn active" onclick="runPdfAiExtraction()" ${aiState.pdfExtracting ? "disabled" : ""}>${aiState.pdfExtracting ? "Extracting…" : `${UI_ICONS.ai} Extract with AI`}</button>`
+          ? `<button type="button" class="btn ${draft ? "" : "btn-primary"}" onclick="runPdfKotenOcrExtraction()" ${aiState.pdfExtracting || !kotenReady ? "disabled" : ""}>${aiState.pdfExtracting ? "Running OCR…" : `${UI_ICONS.scan} Run NDL古典籍OCR-Lite`}</button>`
+          : `<button type="button" class="btn ${draft ? "" : "btn-primary"}" onclick="runPdfAiExtraction()" ${aiState.pdfExtracting ? "disabled" : ""}>${aiState.pdfExtracting ? "Extracting…" : `${UI_ICONS.ai} Extract with AI`}</button>`
         }
       </div>
     ` : ""}
@@ -2999,7 +2999,7 @@ function renderPdfNotesImportModalBody(statusMsg) {
           `).join("")}
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-          <button type="button" class="btn active" onclick="applyPdfNotesImportDraft()">Import ${notes.length} Note${notes.length === 1 ? "" : "s"} into ${escapeHtml((doc && doc.title || "Text").split("—")[0].trim())}</button>
+          <button type="button" class="btn btn-primary" onclick="applyPdfNotesImportDraft()">Import ${notes.length} Note${notes.length === 1 ? "" : "s"} into ${escapeHtml((doc && doc.title || "Text").split("—")[0].trim())}</button>
         </div>
       `;
     }
@@ -3050,9 +3050,9 @@ function renderPdfNotesImportModalBody(statusMsg) {
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        ${pdfNotesState.extracting ? `<button type="button" class="btn" style="color:var(--scribe);border-color:#daa298;" onclick="stopPdfNotesExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
+        ${pdfNotesState.extracting ? `<button type="button" class="btn btn-danger" onclick="stopPdfNotesExtraction()">${UI_ICONS.stop} Stop</button>` : ""}
         ${(!pdfNotesState.extracting && pdfNotesState.resumePage && pdfNotesState.resumePage > 1 && pdfNotesState.resumePage <= info.pageCount) ? `<button type="button" class="btn" onclick="runPdfNotesAiExtraction(${pdfNotesState.resumePage})">${UI_ICONS.refresh} Resume from p. ${pdfNotesState.resumePage}</button>` : ""}
-        <button type="button" class="btn active" onclick="runPdfNotesAiExtraction()" ${pdfNotesState.extracting ? "disabled" : ""}>
+        <button type="button" class="btn ${notes && notes.length ? "" : "btn-primary"}" onclick="runPdfNotesAiExtraction()" ${pdfNotesState.extracting ? "disabled" : ""}>
           ${pdfNotesState.extracting ? "Extracting Notes…" : `${UI_ICONS.ai} Extract &amp; Map Notes`}
         </button>
       </div>
@@ -3212,7 +3212,7 @@ function buildAiSettingsSectionHtml() {
             <button type="button" class="ai-model-chevron" onclick="toggleAiModelPicker('settings', '${safeId}', event)" title="Show available models">${UI_ICONS.chevDown}</button>
           </div>
           <div style="display:inline-flex;gap:4px;">
-            <button type="button" class="btn btn-sm active" onclick="saveAiProviderKeyFromSettings('${safeId}')">Save</button>
+            <button type="button" class="btn btn-sm" onclick="saveAiProviderKeyFromSettings('${safeId}')">Save</button>
             <button type="button" class="btn btn-sm ai-fetch-models-btn" onclick="fetchLiveModelsForProvider('${safeId}', this)" title="Fetch available models">Models</button>
             ${(!isLocalCli && p.hasKey) ? `<button type="button" class="btn btn-sm" onclick="clearAiProviderKeyFromSettings('${safeId}')" title="Remove key from Keychain">${UI_ICONS.close}</button>` : ""}
           </div>
