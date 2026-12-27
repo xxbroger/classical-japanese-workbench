@@ -283,6 +283,7 @@ let showFullEnParaEditor = false;
 let windowMode = "float";
 let rubyMode = "full"; // "full" | "hover" | "off"
 let jpWritingDirection = "vertical"; // "vertical" | "horizontal"
+let appearanceMode = "auto"; // "auto" (follow the system) | "light" | "dark"
 let kuntenVisible = true;
 
 function setKuntenVisible(visible, skipSave) {
@@ -618,6 +619,20 @@ function resetPanelLayoutSizes() {
   }
 }
 
+// Settings › Appearance. The stylesheet's dark colours answer to prefers-color-scheme, which follows the
+// window's appearance, so the app is asked to switch that; nothing is changed in the page itself.
+function appearanceSettingSupported() {
+  return nativeBridge.isAvailable && !IS_CW_POPOUT;
+}
+
+function setAppearanceMode(mode) {
+  if (mode !== "auto" && mode !== "light" && mode !== "dark") return;
+  appearanceMode = mode;
+  nativeBridge.invoke("setAppearance", { mode });
+  saveUiPreferences();
+  renderSettingsModalBody();
+}
+
 function saveUiPreferences() {
   if (savePrefsTimer) clearTimeout(savePrefsTimer);
   savePrefsTimer = setTimeout(() => {
@@ -630,6 +645,7 @@ function saveUiPreferences() {
       editFontSize,
       rubyMode,
       jpWritingDirection,
+      appearance: appearanceMode,
       autoAllowAiEdits: Boolean(typeof aiState !== "undefined" && aiState.autoAllowEdits),
       pdfCustomPrompt: (typeof aiState !== "undefined" && aiState.pdfOpts) ? (aiState.pdfOpts.customPrompt || "") : "",
       aiImportOpts: aiImport.opts,
@@ -683,6 +699,10 @@ function applySavedPreferences(rawPrefsJson) {
     }
     if (p.jpWritingDirection === "horizontal" || p.jpWritingDirection === "vertical") {
       setJpWritingDirection(p.jpWritingDirection, true);
+    }
+    // The app applied the saved appearance before this window opened; this only sets the Settings control
+    if (p.appearance === "auto" || p.appearance === "light" || p.appearance === "dark") {
+      appearanceMode = p.appearance;
     }
     if (typeof p.kuntenVisible === "boolean") {
       setKuntenVisible(p.kuntenVisible, true);
@@ -6211,6 +6231,18 @@ function renderSettingsModalBody() {
 
     <div class="settings-section-title">Workspace &amp; Layout</div>
     <div class="settings-card-group">
+      ${appearanceSettingSupported() ? `
+      <div class="settings-card-row">
+        <div>
+          <strong>Appearance</strong>
+          <div class="settings-card-sub">Follow the system's Light or Dark setting, or always use one</div>
+        </div>
+        <div class="seg-control">
+          <button type="button" class="${appearanceMode === 'auto' ? 'active' : ''}" onclick="setAppearanceMode('auto')">Auto</button>
+          <button type="button" class="${appearanceMode === 'light' ? 'active' : ''}" onclick="setAppearanceMode('light')">Light</button>
+          <button type="button" class="${appearanceMode === 'dark' ? 'active' : ''}" onclick="setAppearanceMode('dark')">Dark</button>
+        </div>
+      </div>` : ""}
       <div class="settings-card-row">
         <div>
           <strong>Sentence Editor Placement</strong>

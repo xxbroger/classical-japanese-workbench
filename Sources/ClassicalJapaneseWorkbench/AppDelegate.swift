@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.applicationIconImage = icon
         }
         setupMainMenu()
+        AppAppearance.applySaved()
 
         let controller = MainWindowController()
         mainWindowController = controller

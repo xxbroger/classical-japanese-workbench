@@ -58,6 +58,27 @@ extension NSColor {
     }
 }
 
+/// Settings › Appearance: follow the Mac ("auto"), or always light or dark. The choice is saved as
+/// `appearance` in preferences.json with the other interface preferences. Setting the app's appearance
+/// is enough: the web view reports it to the stylesheet (prefers-color-scheme), and dialogs follow too.
+/// The Attachments window sets its own appearance and is not affected.
+enum AppAppearance {
+    static func apply(_ mode: String?) {
+        switch mode {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp.appearance = nil
+        }
+    }
+
+    /// Called before the first window is made, so the window doesn't open in the wrong appearance.
+    static func applySaved() {
+        guard let data = try? Data(contentsOf: StorageManager.shared.preferencesFileURL),
+              let prefs = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        apply(prefs["appearance"] as? String)
+    }
+}
+
 final class MainWindowController: NSWindowController, NSWindowDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate {
     private(set) var webView: WorkbenchWebView!
     private var isPageLoaded = false
@@ -436,6 +457,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
                     }
                 }
             }
+
+        case "setAppearance":
+            AppAppearance.apply(body["mode"] as? String)
+            replyHandler(["ok": true], nil)
 
         case "updateWindowSubtitle":
             let subtitle = (body["subtitle"] as? String) ?? ""
