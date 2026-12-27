@@ -5061,7 +5061,7 @@ function renderNotesRail() {
 
   if (notesRailTab === "comments") {
     if (comments.length === 0) {
-      body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-tertiary);line-height:1.6;padding:12px 6px;">No private comments on this text yet.<br><br>Drag-select any word or phrase and click <strong>Comment</strong> to leave a personal note (excluded from exports).</div>`;
+      body.innerHTML = `<div class="rail-empty-msg">No private comments on this text yet.<br><br>Drag-select any word or phrase and click <strong>Comment</strong> to leave a personal note (excluded from exports).</div>`;
       return;
     }
     body.innerHTML = comments.map(cm => {
@@ -5089,7 +5089,7 @@ function renderNotesRail() {
           ${isScribe ? `
             <textarea id="${taId}" class="fn-textarea" rows="1" placeholder="Write personal study comment (not exported)..." onfocus="${linkCall}" oninput="autoSizeNoteTextarea(this); onInlineCommentChange('${cm.paraId}', '${cm.hlId}', this.value, '${timeId}')">${escapeHtml(c.text || '')}</textarea>
           ` : `
-            <div style="font-size:12.5px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(c.text || '')}</div>
+            <div class="rail-card-text">${escapeHtml(c.text || '')}</div>
           `}
         </div>
       `;
@@ -5100,7 +5100,7 @@ function renderNotesRail() {
   }
 
   if (footnotes.length === 0) {
-    body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-tertiary);line-height:1.6;padding:12px 6px;">No editorial notes on this text yet.<br><br>Click any sentence and press <strong>+ Add Note</strong>, or drag-select any word or phrase to highlight and add a note.</div>`;
+    body.innerHTML = `<div class="rail-empty-msg">No editorial notes on this text yet.<br><br>Click any sentence and press <strong>+ Add Note</strong>, or drag-select any word or phrase to highlight and add a note.</div>`;
     return;
   }
 
@@ -5145,7 +5145,7 @@ function renderNotesRail() {
         ${isScribe ? `
           <textarea id="${taId}" class="fn-textarea" rows="1" placeholder="Write editorial note..." onfocus="${linkCall}" oninput="autoSizeNoteTextarea(this); ${inputCall}">${escapeHtml(n.text || '')}</textarea>
         ` : `
-          <div style="font-size:12.5px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(n.text || '')}</div>
+          <div class="rail-card-text">${escapeHtml(n.text || '')}</div>
         `}
       </div>
     `;
