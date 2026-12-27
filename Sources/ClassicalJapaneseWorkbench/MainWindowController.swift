@@ -46,6 +46,18 @@ final class DictSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 }
 
+extension NSColor {
+    /// The colour around the page: `--bg-app` in styles.css, for the light and the dark appearance.
+    /// It shows behind the web view while it loads and when a scroll bounces past the edge, so it has
+    /// to match the stylesheet or a different colour flashes at the window's edges.
+    static let cjwChromeBackground = NSColor(name: nil) { appearance in
+        if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+            return NSColor(srgbRed: 0x1e / 255.0, green: 0x20 / 255.0, blue: 0x1c / 255.0, alpha: 1.0)
+        }
+        return NSColor(srgbRed: 0xec / 255.0, green: 0xee / 255.0, blue: 0xea / 255.0, alpha: 1.0)
+    }
+}
+
 final class MainWindowController: NSWindowController, NSWindowDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate {
     private(set) var webView: WorkbenchWebView!
     private var isPageLoaded = false
@@ -77,9 +89,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.isMovableByWindowBackground = false
-        win.appearance = NSAppearance(named: .aqua)
         win.minSize = NSSize(width: 920, height: 600)
-        win.backgroundColor = NSColor(calibratedRed: 0.953, green: 0.937, blue: 0.902, alpha: 1.0)
+        win.backgroundColor = .cjwChromeBackground
         win.setFrameAutosaveName("ClassicalJapaneseWorkbenchMainWindow")
 
         super.init(window: win)
@@ -123,7 +134,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKScript
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsMagnification = false
-        webView.underPageBackgroundColor = NSColor(calibratedRed: 0.953, green: 0.937, blue: 0.902, alpha: 1.0)
+        webView.underPageBackgroundColor = .cjwChromeBackground
 
         window?.contentView = webView
     }

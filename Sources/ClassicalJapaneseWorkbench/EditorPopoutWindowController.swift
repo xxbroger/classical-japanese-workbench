@@ -31,10 +31,9 @@ final class EditorPopoutWindowController: NSWindowController, NSWindowDelegate, 
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
         let win = NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         win.title = "Sentence Editor"
-        win.appearance = NSAppearance(named: .aqua)
         win.minSize = NSSize(width: 560, height: 360)
         win.tabbingMode = .disallowed
-        win.backgroundColor = NSColor(calibratedRed: 0.953, green: 0.937, blue: 0.902, alpha: 1.0)
+        win.backgroundColor = .cjwChromeBackground
         win.setFrameAutosaveName("ClassicalJapaneseWorkbenchEditorPopout")
 
         super.init(window: win)
@@ -62,7 +61,7 @@ final class EditorPopoutWindowController: NSWindowController, NSWindowDelegate, 
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsMagnification = false
-        webView.underPageBackgroundColor = NSColor(calibratedRed: 0.953, green: 0.937, blue: 0.902, alpha: 1.0)
+        webView.underPageBackgroundColor = .cjwChromeBackground
         win.contentView = webView
 
         webView.loadHTMLString(html, baseURL: URL(string: "app://workbench.local/"))

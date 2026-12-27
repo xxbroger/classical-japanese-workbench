@@ -2270,9 +2270,9 @@ function openFolderModal(mode, targetPath, libId, asParent) {
   document.getElementById("folderModalBody").innerHTML = `
     <div style="display:grid;grid-template-columns:115px 1fr;gap:8px;align-items:center;font-size:12.5px;">
       <label><strong>Library</strong></label>
-      <select id="fm_lib" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;" onchange="document.getElementById('fm_parent').setAttribute('data-default',''); renderFolderModalParentOptions();">${buildLibrarySelectOptionsHtml(lib.id)}</select>
+      <select id="fm_lib" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-card);" onchange="document.getElementById('fm_parent').setAttribute('data-default',''); renderFolderModalParentOptions();">${buildLibrarySelectOptionsHtml(lib.id)}</select>
       <label><strong>Parent Folder</strong></label>
-      <select id="fm_parent" data-default="${escapeHtml(defaultParent)}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;"></select>
+      <select id="fm_parent" data-default="${escapeHtml(defaultParent)}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-card);"></select>
       <label><strong>Folder Name</strong></label>
       <input id="fm_name" type="text" value="${escapeHtml(defaultName)}" placeholder="e.g. 日本霊異記" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveFolderModal();}">
     </div>
@@ -5764,7 +5764,7 @@ function onHighlightClick(ev, paraId, hlId) {
   const disp = hl.layer === "english" ? rawText : stripParen(rawText);
   const pop = document.getElementById("popover");
   const swatches = HL_COLORS.map(c =>
-    `<button type="button" class="hl-swatch sw-${c.id}" style="${hl.color === c.id ? 'box-shadow:0 0 0 2px #233b5d;' : 'border-color:#c2b9a7;'}" onclick="setHighlightColor('${paraId}', '${hlId}', '${c.id}')" title="Change to ${c.label}"></button>`
+    `<button type="button" class="hl-swatch sw-${c.id}" style="${hl.color === c.id ? 'box-shadow:0 0 0 2px var(--swatch-ring);' : 'border-color:var(--swatch-border);'}" onclick="setHighlightColor('${paraId}', '${hlId}', '${c.id}')" title="Change to ${c.label}"></button>`
   ).join("");
 
   pop.innerHTML = `
@@ -7208,7 +7208,7 @@ function buildLibraryPickerRowHtml(selectId, selectedLibId, datalistId) {
   ensureLibrariesSchema();
   return `
       <label><strong>Library</strong></label>
-      <select id="${selectId}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;" onchange="refreshFolderDatalist('${datalistId}', '${selectId}')">${buildLibrarySelectOptionsHtml(selectedLibId)}</select>`;
+      <select id="${selectId}" style="padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-card);" onchange="refreshFolderDatalist('${datalistId}', '${selectId}')">${buildLibrarySelectOptionsHtml(selectedLibId)}</select>`;
 }
 
 function openNewDocModal(prefillFolder, prefillLibId) {
